@@ -1,7 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import {
+  TILE_PROVIDERS,
+  TILE_ERRORS_BEFORE_FALLBACK,
+  fallbackProvider,
+  type TileProviderId,
+} from '../lib/mapTiles';
 
 // Fix for default marker icons in React Leaflet
 // Using CDN URLs to avoid build issues with image imports
@@ -80,12 +86,36 @@ function MapUpdater({ center, zoom }: { center: { lat: number; lng: number }, zo
 }
 
 export default function DeliveryMap({ locations, routes = [], center = { lat: -23.550520, lng: -46.633308 }, zoom = 13 }: DeliveryMapProps) {
+  // Provedor de tiles com fallback automático: Esri (CDN) e, se os tiles
+  // dele falharem repetidamente, OpenStreetMap direto. Se os dois
+  // falharem, mostra um aviso em vez de deixar o mapa cinza e vazio.
+  const [provider, setProvider] = useState<TileProviderId>('esri');
+  const [tilesUnavailable, setTilesUnavailable] = useState(false);
+  const errorCount = useRef(0);
+
+  const handleTileError = () => {
+    errorCount.current += 1;
+    if (errorCount.current < TILE_ERRORS_BEFORE_FALLBACK) return;
+    errorCount.current = 0;
+    const next = fallbackProvider(provider);
+    if (next) {
+      setProvider(next);
+    } else {
+      setTilesUnavailable(true);
+    }
+  };
+
+  const tiles = TILE_PROVIDERS[provider];
+
   return (
-    <div className="h-full w-full rounded-2xl overflow-hidden border border-stone-200 shadow-inner">
+    <div className="relative h-full w-full rounded-2xl overflow-hidden border border-stone-200 shadow-inner">
       <MapContainer center={[center.lat, center.lng]} zoom={zoom} style={{ height: '100%', width: '100%' }}>
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          key={provider}
+          attribution={tiles.attribution}
+          url={tiles.url}
+          maxZoom={tiles.maxZoom}
+          eventHandlers={{ tileerror: handleTileError }}
         />
         <MapUpdater center={center} zoom={zoom} />
 
@@ -110,6 +140,14 @@ export default function DeliveryMap({ locations, routes = [], center = { lat: -2
           />
         ))}
       </MapContainer>
+      {tilesUnavailable && (
+        <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-stone-100 px-4 text-center">
+          <p className="text-sm text-stone-500">
+            Mapa indisponível no momento — os marcadores e rotas continuam abaixo.
+            Verifique a conexão e recarregue a página.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

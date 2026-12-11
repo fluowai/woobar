@@ -656,8 +656,8 @@ export default function DeliveryManager() {
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center bg-stone-50 rounded-xl p-6 text-center">
                 <MapPin className="w-10 h-10 text-stone-300 mb-3" />
-                <h3 className="font-bold text-stone-700">Mapa do OpenStreetMap</h3>
-                <p className="text-sm text-stone-500 mb-4">O mapa está funcionando com o OpenStreetMap. Para usar o Google Maps, configure VITE_GOOGLE_MAPS_API_KEY no .env — é opcional e precisa de uma chave do Google Cloud.</p>
+                <h3 className="font-bold text-stone-700">Mapa de delivery</h3>
+                <p className="text-sm text-stone-500 mb-4">O mapa usa Esri World Street Map, com fallback automático para OpenStreetMap. Para usar o Google Maps, configure VITE_GOOGLE_MAPS_API_KEY no .env — é opcional e precisa de uma chave do Google Cloud.</p>
                 <div className="w-full h-48 rounded-lg overflow-hidden border border-stone-200">
                   <DeliveryMap locations={mapLocations} routes={mapRoutes.map((r: any) => ({ ...r, color: 'purple' }))} />
                 </div>

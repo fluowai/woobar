@@ -61,6 +61,7 @@ app.use(helmet({
         'https://images.unsplash.com',
         'https://*.googleapis.com', 'https://*.gstatic.com', 'https://*.google.com',
         'https://*.openstreetmap.org', 'https://tile.openstreetmap.org',
+        'https://server.arcgisonline.com',
         'https://unpkg.com', 'https://cdnjs.cloudflare.com', 'https://raw.githubusercontent.com',
         'https://i.pravatar.cc',
       ],
