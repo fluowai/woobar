@@ -211,6 +211,43 @@ describe('Sistema de Impressão e Agente Local', () => {
   });
 });
 
+// Impressão desativada — 409 (config) em vez de 502. O 502 (Bad Gateway)
+// mentia sobre a causa: não há gateway nem serviço fora do ar, só uma
+// impressora nunca configurada. 502 fica só para falha real de
+// comunicação com a impressora (modo direto, upstream inalcançável).
+describe('Impressão desativada — 409 (config) em vez de 502', () => {
+  let admin2Token: string;
+  const tokenCode = 'A1B2C3D4E5F60718';
+
+  beforeAll(async () => {
+    db.prepare('INSERT INTO users (id, establishment_id, name, email, password_hash, role) VALUES (?,?,?,?,?,?)')
+      .run(uuid(), otherEstId, 'Admin Print 2', 'admin2@print.test', bcrypt.hashSync('Senha123', 10), 'admin');
+    db.prepare('INSERT INTO bar_tokens (id, establishment_id, code, type, item_name, price, status) VALUES (?,?,?,?,?,?,?)')
+      .run(uuid(), otherEstId, tokenCode, 'ticket', 'Chopp Teste', 15, 'valid');
+    admin2Token = await login('admin2@print.test', 'Senha123');
+  });
+
+  it('POST /api/printing/token/:code com impressão desativada responde 409', async () => {
+    const res = await req('POST', `/api/printing/token/${tokenCode}`, {}, admin2Token);
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error).toMatch(/Impressao desativada/);
+  });
+
+  it('POST /api/printing/test com impressão desativada responde 409', async () => {
+    const res = await req('POST', '/api/printing/test', {}, admin2Token);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/Impressao desativada/);
+  });
+
+  it('modo direto com impressora inalcançável responde 502 (falha real de upstream)', async () => {
+    db.prepare(`INSERT INTO printer_configs (establishment_id, name, host, port, paper_width, auto_print_tokens, auto_print_tickets, enabled, delivery_mode)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(otherEstId, 'Direta', '127.0.0.1', 1, 80, 0, 0, 1, 'direct');
+    const res = await req('POST', `/api/printing/token/${tokenCode}`, {}, admin2Token);
+    expect(res.status).toBe(502);
+  });
+});
+
 describe('Fluxo Completo de Mesas e Comandas (Table Orders)', () => {
   let adminToken: string;
   let waiterToken: string;
