@@ -68,6 +68,24 @@ function secretsOfChannel(channel: any): string[] {
   return secrets;
 }
 
+// B5 (pentest 2026-12-11): o webhook devolvia 404 para canal inexistente e
+// 403 para assinatura inválida — um oráculo de existência de `channelId`.
+// Agora os três casos (sem assinatura, canal inexistente/inativo, assinatura
+// inválida) devolvem o MESMO 403 genérico, e a ausência de assinatura é
+// rejeitada ANTES de qualquer busca no banco.
+const WEBHOOK_FORBIDDEN = { error: 'Assinatura inválida' };
+
+function hasAnySignature(req: Request, headers: string[]): boolean {
+  return headers.some(h => {
+    const v = req.headers[h];
+    return typeof v === 'string' && v.trim() !== '';
+  });
+}
+
+function webhookForbidden(res: Response): void {
+  res.status(403).json(WEBHOOK_FORBIDDEN);
+}
+
 /** Mascara segredos antes de devolver canais ao frontend. */
 function maskChannel(channel: any) {
   const masked = { ...channel };
@@ -150,11 +168,16 @@ router.delete('/:id', roleGuard('admin'), (req: Request, res: Response) => {
 
 // ─── iFood Webhook (fallback para iFood Pro) ───
 webhookRouter.post('/ifood/:channelId', (req: Request, res: Response) => {
-  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'ifood') as any;
-  if (!channel) { res.status(404).json({ error: 'Canal iFood não encontrado ou inativo' }); return; }
+  const headers = ['x-ifood-signature', ...DEFAULT_SIGNATURE_HEADERS];
+  // B5: sem assinatura, 403 genérico antes de qualquer busca.
+  if (!hasAnySignature(req, headers)) { webhookForbidden(res); return; }
 
-  if (!verifyWebhookHmac(req, req.params.channelId, ['x-ifood-signature', ...DEFAULT_SIGNATURE_HEADERS])) {
-    res.status(403).json({ error: 'Assinatura inválida' });
+  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'ifood') as any;
+  // B5: canal inexistente/inativo responde o mesmo 403 da assinatura inválida.
+  if (!channel) { webhookForbidden(res); return; }
+
+  if (!verifyWebhookHmac(req, req.params.channelId, headers)) {
+    webhookForbidden(res);
     return;
   }
 
@@ -175,11 +198,16 @@ webhookRouter.post('/ifood/:channelId', (req: Request, res: Response) => {
 
 // ─── Rappi Webhook ───
 webhookRouter.post('/rappi/:channelId', (req: Request, res: Response) => {
-  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'rappi') as any;
-  if (!channel) { res.status(404).json({ error: 'Canal Rappi não encontrado ou inativo' }); return; }
+  const headers = ['x-rappi-signature', ...DEFAULT_SIGNATURE_HEADERS];
+  // B5: sem assinatura, 403 genérico antes de qualquer busca.
+  if (!hasAnySignature(req, headers)) { webhookForbidden(res); return; }
 
-  if (!verifyWebhookHmac(req, req.params.channelId, ['x-rappi-signature', ...DEFAULT_SIGNATURE_HEADERS])) {
-    res.status(403).json({ error: 'Assinatura inválida' });
+  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'rappi') as any;
+  // B5: canal inexistente/inativo responde o mesmo 403 da assinatura inválida.
+  if (!channel) { webhookForbidden(res); return; }
+
+  if (!verifyWebhookHmac(req, req.params.channelId, headers)) {
+    webhookForbidden(res);
     return;
   }
 
@@ -192,11 +220,16 @@ webhookRouter.post('/rappi/:channelId', (req: Request, res: Response) => {
 
 // ─── 99Food Webhook ───
 webhookRouter.post('/food99/:channelId', (req: Request, res: Response) => {
-  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'food99') as any;
-  if (!channel) { res.status(404).json({ error: 'Canal 99Food não encontrado ou inativo' }); return; }
+  const headers = ['x-99food-signature', ...DEFAULT_SIGNATURE_HEADERS];
+  // B5: sem assinatura, 403 genérico antes de qualquer busca.
+  if (!hasAnySignature(req, headers)) { webhookForbidden(res); return; }
 
-  if (!verifyWebhookHmac(req, req.params.channelId, ['x-99food-signature', ...DEFAULT_SIGNATURE_HEADERS])) {
-    res.status(403).json({ error: 'Assinatura inválida' });
+  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'food99') as any;
+  // B5: canal inexistente/inativo responde o mesmo 403 da assinatura inválida.
+  if (!channel) { webhookForbidden(res); return; }
+
+  if (!verifyWebhookHmac(req, req.params.channelId, headers)) {
+    webhookForbidden(res);
     return;
   }
 
@@ -209,11 +242,16 @@ webhookRouter.post('/food99/:channelId', (req: Request, res: Response) => {
 
 // ─── Uber Eats Webhook ───
 webhookRouter.post('/uber/:channelId', (req: Request, res: Response) => {
-  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'uber') as any;
-  if (!channel) { res.status(404).json({ error: 'Canal Uber não encontrado ou inativo' }); return; }
+  const headers = ['x-uber-signature', ...DEFAULT_SIGNATURE_HEADERS];
+  // B5: sem assinatura, 403 genérico antes de qualquer busca.
+  if (!hasAnySignature(req, headers)) { webhookForbidden(res); return; }
 
-  if (!verifyWebhookHmac(req, req.params.channelId, ['x-uber-signature', ...DEFAULT_SIGNATURE_HEADERS])) {
-    res.status(403).json({ error: 'Assinatura inválida' });
+  const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(req.params.channelId, 'uber') as any;
+  // B5: canal inexistente/inativo responde o mesmo 403 da assinatura inválida.
+  if (!channel) { webhookForbidden(res); return; }
+
+  if (!verifyWebhookHmac(req, req.params.channelId, headers)) {
+    webhookForbidden(res);
     return;
   }
 
@@ -236,13 +274,17 @@ function legacyWebhookHandler(req: Request, res: Response) {
     return;
   }
 
+  // B5: sem assinatura, 403 genérico antes de qualquer busca.
+  if (!hasAnySignature(req, DEFAULT_SIGNATURE_HEADERS)) { webhookForbidden(res); return; }
+
   const channel = db.prepare('SELECT * FROM channels WHERE id = ? AND type = ? AND active = 1').get(String(channelId), channel_type) as any;
-  if (!channel) { res.status(404).json({ error: 'Canal não configurado ou inativo' }); return; }
+  // B5: canal inexistente/inativo responde o mesmo 403 da assinatura inválida.
+  if (!channel) { webhookForbidden(res); return; }
 
   // OBRIGATÓRIO: sem assinatura HMAC válida não cria pedido (fecha injeção pública)
   if (!verifyWithSecrets(req, secretsOfChannel(channel))) {
     logger.warn('Legacy webhook rejected: invalid signature', { channelId: channel.id, type: channel_type });
-    res.status(403).json({ error: 'Assinatura inválida' });
+    webhookForbidden(res);
     return;
   }
 
