@@ -368,6 +368,18 @@ export function initDatabase() {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
+    -- B4 (pentest 2026-12-11): bloqueio progressivo de login por e-mail.
+    -- Conta as falhas consecutivas (mesmo para e-mails inexistentes, para
+    -- não revelar se a conta existe) e trava a conta por um período que
+    -- dobra a cada 5 falhas (15 → 30 → 60 → 120 min). O login com sucesso
+    -- zera o contador.
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      email TEXT PRIMARY KEY,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      last_failed_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
     -- M3 (pentest 2026-12-11): tokens de verificação de e-mail do registro
     -- público. Guarda só o hash SHA-256 do token; o token cru só existe no
     -- link enviado ao e-mail do dono (e nunca volta na API).
