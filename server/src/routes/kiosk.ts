@@ -51,12 +51,16 @@ router.post('/orders', (req: Request, res: Response) => {
   if (!normalized.length) { res.status(400).json({ error: 'Nenhum produto valido' }); return; }
   const total = normalized.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const id = uuid();
+  // B7: token efêmero vinculado ao pedido — o totem o guarda e o apresenta
+  // em POST /api/payments/public/pix/order/:id (header X-Order-Token).
+  // Sem ele a cobrança pública é recusada com 401.
+  const paymentToken = uuid();
   const customer = String(req.body.customer_name || 'Cliente Totem').slice(0, 80);
   const payment = ['pix','card','counter'].includes(req.body.payment_method) ? req.body.payment_method : 'counter';
-  db.prepare(`INSERT INTO orders (id, establishment_id, customer_name, customer_phone, items_json, total, status, payment_method, channel)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(id, est.id, customer, String(req.body.customer_phone || '').slice(0,30), JSON.stringify(normalized), total, 'pending', payment, 'kiosk');
+  db.prepare(`INSERT INTO orders (id, establishment_id, customer_name, customer_phone, items_json, total, status, payment_method, channel, payment_token)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id, est.id, customer, String(req.body.customer_phone || '').slice(0,30), JSON.stringify(normalized), total, 'pending', payment, 'kiosk', paymentToken);
   (globalThis as any).broadcastWS?.({ type: 'order_created', data: { id, channel: 'kiosk' } }, est.id);
-  res.status(201).json({ id, order_number: id.slice(0, 6).toUpperCase(), total, status: 'pending' });
+  res.status(201).json({ id, order_number: id.slice(0, 6).toUpperCase(), total, status: 'pending', payment_token: paymentToken });
 });
 
 export default router;

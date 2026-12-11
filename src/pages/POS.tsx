@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Search, ShoppingCart, CreditCard, Banknote, QrCode, Trash2, Plus, Minus, X, CheckCircle, Printer, History, Clock, Loader2 } from 'lucide-react';
 import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
+import PixPaymentModal from '../components/PixPaymentModal';
 
 interface Product {
   id: string;
@@ -31,6 +32,7 @@ export default function POS() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [paymentError, setPaymentError] = useState('');
+  const [pixPayment, setPixPayment] = useState<any>(null);
 
   const loadProducts = async () => {
     setLoading(true);
@@ -79,17 +81,31 @@ export default function POS() {
     }
   };
 
+  const cartItems = () => cart.map(item => ({
+    product_id: item.id,
+    name: item.name,
+    price: item.price,
+    quantity: item.quantity,
+    type: isDrink(item) ? 'token' : 'ticket',
+  }));
+
   const handlePayment = async (method: 'card' | 'cash' | 'pix') => {
     setIsProcessing(true);
     setPaymentError('');
     try {
-      const items = cart.map(item => ({
-        product_id: item.id,
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        type: isDrink(item) ? 'token' : 'ticket',
-      }));
+      const items = cartItems();
+
+      if (method === 'pix') {
+        // PIX com QR real: o PDV vende fichas, que não têm pedido — então
+        // cria um pedido de balcão como âncora da cobrança e só vende as
+        // fichas depois da confirmação no modal. Sem gateway configurado
+        // a criação da cobrança falha e nada é vendido.
+        const order = await api.createOrder({ customer_name: 'Cliente Balcão', items, payment_method: 'pix', channel: 'counter' });
+        const charge = await api.createOrderPixCharge(order.id, {});
+        setPixPayment(charge);
+        setIsPaymentModalOpen(false);
+        return;
+      }
 
       const res = await api.sellTokens({ items, payment_method: method });
       setGeneratedCodes((res.codes || []).map((c: any) => ({
@@ -104,6 +120,29 @@ export default function POS() {
       setCart([]);
     } catch (e: any) {
       setPaymentError(e.message || 'Falha ao processar pagamento');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handlePixApproved = async () => {
+    setIsProcessing(true);
+    setPaymentError('');
+    try {
+      const res = await api.sellTokens({ items: cartItems(), payment_method: 'pix' });
+      setGeneratedCodes((res.codes || []).map((c: any) => ({
+        code: c.code,
+        itemName: c.item_name,
+        price: Number(c.price) || 0,
+        type: 'token' as const,
+      })));
+      setPrintMessage(res.print_jobs?.length ? 'Fichas enviadas para a fila de impressão.' : 'Impressão automática desativada. Use Reimprimir para enviar.');
+      setPixPayment(null);
+      setIsSuccessModalOpen(true);
+      setCart([]);
+    } catch (e: any) {
+      setPaymentError(e.message || 'Pagamento aprovado, mas a venda das fichas falhou. Verifique o histórico.');
+      setPixPayment(null);
     } finally {
       setIsProcessing(false);
     }
@@ -470,6 +509,15 @@ export default function POS() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* PIX Modal — QR real + polling até a confirmação */}
+      {pixPayment && (
+        <PixPaymentModal
+          payment={pixPayment}
+          onApproved={handlePixApproved}
+          onClose={() => { setPixPayment(null); setIsPaymentModalOpen(true); }}
+        />
+      )}
     </div>
   );
 }
