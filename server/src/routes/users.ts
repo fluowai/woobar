@@ -53,7 +53,7 @@ router.patch('/:id', roleGuard('admin'), (req: Request, res: Response) => {
     res.status(403).json({ error: 'Papel inválido ou não permitido' });
     return;
   }
-  if (req.body.status !== undefined && !['active', 'inactive'].includes(req.body.status)) {
+  if (req.body.status !== undefined && !['active', 'inactive', 'pending_verification'].includes(req.body.status)) {
     res.status(400).json({ error: 'Status inválido' });
     return;
   }

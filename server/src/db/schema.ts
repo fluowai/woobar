@@ -34,7 +34,9 @@ export function initDatabase() {
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT CHECK(role IN (${ROLES_SQL})) NOT NULL DEFAULT 'attendant',
-      status TEXT CHECK(status IN ('active','inactive')) DEFAULT 'active',
+      -- M3: 'pending_verification' = conta criada no registro público e ainda
+      -- sem e-mail confirmado; o login a rejeita até a verificação.
+      status TEXT CHECK(status IN ('active','inactive','pending_verification')) DEFAULT 'active',
       avatar TEXT,
       current_location_lat REAL,
       current_location_lng REAL,
@@ -366,6 +368,18 @@ export function initDatabase() {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
+    -- M3 (pentest 2026-12-11): tokens de verificação de e-mail do registro
+    -- público. Guarda só o hash SHA-256 do token; o token cru só existe no
+    -- link enviado ao e-mail do dono (e nunca volta na API).
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id),
+      token_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_verif_user ON email_verifications(user_id);
     -- M1 (pentest 2026-12-11): denylist de access tokens revogados no logout.
     -- O JWT é stateless; sem isto o token continuava válido por até 2h após
     -- o logout. A linha expira junto com o token (expires_at) e é removida
@@ -790,10 +804,17 @@ function initSaasDefaults() {
 
 const CHECK_REWRITES: Record<string, (sql: string) => string> = {
   users: sql =>
-    sql.replace(
-      /CHECK\s*\(\s*role\s+IN\s*\([^)]*\)\s*\)/i,
-      `CHECK(role IN (${ROLES_SQL}))`
-    ),
+    sql
+      .replace(
+        /CHECK\s*\(\s*role\s+IN\s*\([^)]*\)\s*\)/i,
+        `CHECK(role IN (${ROLES_SQL}))`
+      )
+      // M3: bancos criados antes desta correção têm o CHECK de status sem
+      // 'pending_verification'; a reescrita libera o novo status.
+      .replace(
+        /CHECK\s*\(\s*status\s+IN\s*\([^)]*\)\s*\)/i,
+        `CHECK(status IN ('active','inactive','pending_verification'))`
+      ),
   channels: sql =>
     sql.replace(
       /CHECK\s*\(\s*type\s+IN\s*\([^)]*\)\s*\)/i,

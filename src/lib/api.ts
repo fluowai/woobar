@@ -91,7 +91,9 @@ async function request(path: string, options: RequestInit = {}, retried = false)
   }
 
   const data = await res.json();
-  if (path === '/auth/login' && data?.refreshToken) {
+  // M3: login e confirmação de e-mail devolvem refreshToken — guardado para
+  // a renovação automática da sessão.
+  if ((path === '/auth/login' || path === '/saas/verify-email') && data?.refreshToken) {
     localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
   }
   if (path === '/auth/logout') {
@@ -260,6 +262,9 @@ export const api = {
   impersonateTenant: (id: string) => request(`/saas/tenants/${id}/impersonate`, { method: 'POST' }),
   getSaasPlans: () => request('/saas/plans'),
   registerSaasTenant: (data: any) => request('/saas/register', { method: 'POST', body: JSON.stringify(data) }),
+  // M3: verificação de e-mail do registro público.
+  verifyEmail: (token: string) => request('/saas/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+  resendVerification: (email: string) => request('/saas/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
   getSupportTickets: (status = 'all') => request(`/support/tickets?status=${status}`),
   createSupportTicket: (data: any) => request('/support/tickets', { method: 'POST', body: JSON.stringify(data) }),
   getSupportMessages: (id: string) => request(`/support/tickets/${id}/messages`),

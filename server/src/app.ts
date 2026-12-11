@@ -120,6 +120,25 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/refresh', authLimiter);
 app.use('/api/saas/register', registrationLimiter);
+// M3: instâncias separadas (mesmos parâmetros) para não misturar o orçamento
+// de um endpoint com o do outro: adivinhar o token de verificação é força
+// bruta (limite do login); reenvio usa o limite de cadastros (anti-spam).
+const verifyEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+});
+const resendVerificationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Limite de reenvios atingido. Tente novamente mais tarde.' },
+});
+app.use('/api/saas/verify-email', verifyEmailLimiter);
+app.use('/api/saas/resend-verification', resendVerificationLimiter);
 
 app.use(express.json({
   limit: '500kb',
