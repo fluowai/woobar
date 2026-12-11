@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Search, ShoppingCart, CreditCard, Banknote, QrCode, Trash2, Plus, Minus, X, CheckCircle, Printer, History, Clock, Loader2 } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 
 interface Product {
@@ -219,7 +219,7 @@ export default function POS() {
               <span className="font-bold text-stone-800 line-clamp-2">{product.name}</span>
               <div className="flex justify-between items-end">
                 <span className="text-lg font-mono font-bold text-stone-900">
-                  R$ {product.price.toFixed(2)}
+                  {formatBRL(product.price)}
                 </span>
                 <div className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-600">
                   <Plus className="w-4 h-4" />
@@ -257,7 +257,7 @@ export default function POS() {
               >
                 <div className="flex-1">
                   <h4 className="font-bold text-sm text-stone-800">{item.name}</h4>
-                  <p className="text-xs text-stone-500 font-mono">R$ {item.price.toFixed(2)}</p>
+                  <p className="text-xs text-stone-500 font-mono">{formatBRL(item.price)}</p>
                 </div>
                 
                 <div className="flex items-center gap-2 bg-white rounded-lg border border-stone-200 p-1">
@@ -291,7 +291,7 @@ export default function POS() {
           <div className="flex justify-between items-center mb-6">
             <span className="text-stone-500 font-medium">Total</span>
             <span className="text-3xl font-bold font-mono text-stone-900">
-              R$ {total.toFixed(2)}
+              {formatBRL(total)}
             </span>
           </div>
           
@@ -339,7 +339,7 @@ export default function POS() {
 
               <div className="p-6 bg-stone-50 text-center border-t border-stone-100">
                 <p className="text-stone-500 mb-2">Total a pagar</p>
-                <p className="text-4xl font-bold font-mono text-stone-900">R$ {total.toFixed(2)}</p>
+                <p className="text-4xl font-bold font-mono text-stone-900">{formatBRL(total)}</p>
                 {paymentError && (
                   <p className="mt-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl p-3">
                     {paymentError}
@@ -453,7 +453,7 @@ export default function POS() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className="font-mono font-bold text-stone-900 block">R$ {item.price.toFixed(2)}</span>
+                          <span className="font-mono font-bold text-stone-900 block">{formatBRL(item.price)}</span>
                           <span className={cn(
                             "text-xs font-bold uppercase tracking-wider",
                             item.status === 'valid' ? "text-emerald-600" : "text-orange-600"

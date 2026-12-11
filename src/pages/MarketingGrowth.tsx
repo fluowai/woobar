@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Megaphone, Users, UserRoundCheck, Cake, UserX, Plus, TicketPercent, Send, Pause, Play, WalletCards } from 'lucide-react';
 import { api } from '../lib/api';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 
 type Overview = {
   segments: Record<'all' | 'inactive' | 'vip' | 'birthday', number>;
@@ -120,7 +120,7 @@ export default function MarketingGrowth() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
             {data.coupons.length === 0 && <div className="md:col-span-2 bg-white rounded-2xl border border-stone-100"><Empty text="Nenhum cupom criado." /></div>}
-            {data.coupons.map(c => <div key={c.id} className={cn('bg-white rounded-2xl border shadow-sm p-5', Number(c.active) ? 'border-stone-100' : 'border-stone-200 opacity-60')}><div className="flex justify-between gap-3"><div><div className="font-mono font-bold text-lg text-orange-600">{c.code}</div><p className="text-sm text-stone-500 mt-1">{c.description || 'Incentivo promocional'}</p></div><button onClick={() => toggleCoupon(c.id)} className={cn('h-7 px-3 rounded-full text-xs font-bold', Number(c.active) ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500')}>{Number(c.active) ? 'Ativo' : 'Inativo'}</button></div><div className="grid grid-cols-3 gap-2 mt-5 text-center"><SmallMetric label="Desconto" value={c.discount_type === 'percentage' ? `${c.discount_value}%` : `R$ ${Number(c.discount_value).toFixed(0)}`} /><SmallMetric label="Cashback" value={`${c.cashback_percent}%`} /><SmallMetric label="Usos" value={c.used_count} /></div>{c.valid_until && <p className="text-xs text-stone-400 mt-4">Valido ate {new Date(`${c.valid_until}T12:00:00`).toLocaleDateString('pt-BR')}</p>}</div>)}
+            {data.coupons.map(c => <div key={c.id} className={cn('bg-white rounded-2xl border shadow-sm p-5', Number(c.active) ? 'border-stone-100' : 'border-stone-200 opacity-60')}><div className="flex justify-between gap-3"><div><div className="font-mono font-bold text-lg text-orange-600">{c.code}</div><p className="text-sm text-stone-500 mt-1">{c.description || 'Incentivo promocional'}</p></div><button onClick={() => toggleCoupon(c.id)} className={cn('h-7 px-3 rounded-full text-xs font-bold', Number(c.active) ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500')}>{Number(c.active) ? 'Ativo' : 'Inativo'}</button></div><div className="grid grid-cols-3 gap-2 mt-5 text-center"><SmallMetric label="Desconto" value={c.discount_type === 'percentage' ? `${c.discount_value}%` : `${formatBRL(Number(c.discount_value))}`} /><SmallMetric label="Cashback" value={`${c.cashback_percent}%`} /><SmallMetric label="Usos" value={c.used_count} /></div>{c.valid_until && <p className="text-xs text-stone-400 mt-4">Valido ate {new Date(`${c.valid_until}T12:00:00`).toLocaleDateString('pt-BR')}</p>}</div>)}
           </div>
         </div>
       )}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Plus, Minus, ShoppingBag, Store, Loader2, CheckCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { publicApi } from '../lib/api';
 
 type MenuItem = { id: string; name: string; description: string; price: number; image: string | null; category: string | null };
@@ -91,7 +91,7 @@ export default function QRMenu() {
       {sentOrder && (
         <div className="bg-emerald-50 border-b border-emerald-100 text-emerald-700 p-4 flex items-center justify-center gap-2 text-sm font-medium">
           <CheckCircle className="w-4 h-4" />
-          Pedido {sentOrder.id} enviado! Total R$ {sentOrder.total.toFixed(2)} — aguarde a confirmação.
+          Pedido {sentOrder.id} enviado! Total {formatBRL(sentOrder.total)} — aguarde a confirmação.
           <button onClick={() => setSentOrder(null)} className="ml-2 underline">fechar</button>
         </div>
       )}
@@ -128,7 +128,7 @@ export default function QRMenu() {
                 <p className="text-xs text-stone-500 line-clamp-2">{item.description}</p>
               </div>
               <div className="flex items-center justify-between mt-2">
-                <span className="font-bold text-orange-600 text-lg font-mono">R$ {Number(item.price).toFixed(2)}</span>
+                <span className="font-bold text-orange-600 text-lg font-mono">{formatBRL(Number(item.price))}</span>
                 <button onClick={() => add(item.id)} className="w-9 h-9 bg-stone-900 text-white rounded-xl flex items-center justify-center hover:bg-stone-800 transition-colors">
                   <Plus className="w-4 h-4" />
                 </button>
@@ -142,7 +142,7 @@ export default function QRMenu() {
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 p-4 shadow-2xl">
           <button onClick={() => setShowCart(!showCart)} className="w-full py-3 bg-stone-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg">
             <ShoppingBag className="w-5 h-5" />
-            Ver Pedido ({cart.length} itens) — R$ {total.toFixed(2)}
+            Ver Pedido ({cart.length} itens) — {formatBRL(total)}
           </button>
 
           <AnimatePresence>
@@ -156,7 +156,7 @@ export default function QRMenu() {
                       <div key={ci.id} className="flex items-center justify-between p-3 bg-stone-50 rounded-xl">
                         <div>
                           <p className="font-medium text-stone-900 text-sm">{item.name}</p>
-                          <p className="text-xs text-stone-500">R$ {Number(item.price).toFixed(2)}</p>
+                          <p className="text-xs text-stone-500">{formatBRL(Number(item.price))}</p>
                         </div>
                         <div className="flex items-center gap-3">
                           <button onClick={() => update(ci.id, -1)} className="w-7 h-7 rounded-full bg-white border border-stone-200 flex items-center justify-center"><Minus className="w-3 h-3" /></button>

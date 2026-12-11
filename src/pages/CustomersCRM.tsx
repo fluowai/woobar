@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Users, Search, Star, Phone, Mail, Calendar, TrendingUp } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 
 export default function CustomersCRM() {
@@ -61,7 +61,7 @@ export default function CustomersCRM() {
                     <p className="text-xs text-stone-500">Visitas</p>
                   </div>
                   <div className="bg-stone-50 rounded-xl p-3">
-                    <p className="text-lg font-bold text-emerald-600">R$ {Number(c.total_spent).toFixed(0)}</p>
+                    <p className="text-lg font-bold text-emerald-600">{formatBRL(Number(c.total_spent))}</p>
                     <p className="text-xs text-stone-500">Gasto Total</p>
                   </div>
                   <div className="bg-stone-50 rounded-xl p-3">
@@ -92,7 +92,7 @@ export default function CustomersCRM() {
               <div>
                 <p className="text-xs text-stone-500">Ticket Médio</p>
                 <p className="font-bold text-stone-900">
-                  R$ {selected.total_visits > 0 ? (Number(selected.total_spent) / selected.total_visits).toFixed(2) : '0,00'}
+                  {selected.total_visits > 0 ? formatBRL(Number(selected.total_spent) / selected.total_visits) : formatBRL(0)}
                 </p>
               </div>
             </div>

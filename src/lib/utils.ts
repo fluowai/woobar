@@ -5,6 +5,19 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Formata um valor monetário em pt-BR (R$ 1.234,56).
+ * Padrão único de moeda do front — usar em todas as telas em vez de
+ * `R$ ${valor.toFixed(2)}`, que renderiza com ponto (R$ 0.00).
+ */
+export function formatBRL(value: number | string | null | undefined): string {
+  const n = Number(value ?? 0);
+  return (Number.isFinite(n) ? n : 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  });
+}
+
 const MONTHS_PT: Record<string, number> = {
   jan: 0, fev: 1, mar: 2, abr: 3, mai: 4, jun: 5,
   jul: 6, ago: 7, set: 8, out: 9, nov: 10, dez: 11,

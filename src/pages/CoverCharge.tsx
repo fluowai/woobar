@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Users, UserPlus, UserMinus, CreditCard, Banknote, QrCode, Settings, CheckCircle, History, TrendingUp, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 
@@ -78,7 +78,7 @@ export default function CoverCharge() {
         created_at: new Date().toISOString(),
       }, ...prev]);
       setTotalToday(t => t + Number(res?.amount ?? price));
-      setLastAction(`Entrada registrada: R$ ${Number(res?.amount ?? price).toFixed(2)} (${paymentMethod.toUpperCase()})`);
+      setLastAction(`Entrada registrada: ${formatBRL(Number(res?.amount ?? price))} (${paymentMethod.toUpperCase()})`);
       setTimeout(() => setLastAction(null), 3000);
     } catch (e) {
       toast.error(e);
@@ -220,7 +220,7 @@ export default function CoverCharge() {
                   -
                 </button>
                 <div className="flex-1 text-center py-2 bg-stone-50 rounded-xl border border-stone-200">
-                  <span className="text-2xl font-bold font-display text-stone-900">R$ {price.toFixed(2)}</span>
+                  <span className="text-2xl font-bold font-display text-stone-900">{formatBRL(price)}</span>
                 </div>
                 <button
                   onClick={() => changePrice(5)}
@@ -296,7 +296,7 @@ export default function CoverCharge() {
                       </div>
                       <div className="text-right">
                         <span className="block font-medium text-stone-900">
-                          {t.type === 'entry' ? `+ R$ ${Number(t.amount || 0).toFixed(2)}` : '-'}
+                          {t.type === 'entry' ? `+ ${formatBRL(Number(t.amount || 0))}` : '-'}
                         </span>
                         <span className="text-xs text-stone-400 uppercase">{t.method || '-'}</span>
                       </div>
@@ -317,7 +317,7 @@ export default function CoverCharge() {
               <TrendingUp className="w-5 h-5" />
               <span className="text-sm font-medium">Total Arrecadado Hoje</span>
             </div>
-            <span className="font-bold text-stone-900 text-xl font-display">R$ {Number(totalToday).toFixed(2)}</span>
+            <span className="font-bold text-stone-900 text-xl font-display">{formatBRL(Number(totalToday))}</span>
           </div>
         </div>
       </div>

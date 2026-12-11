@@ -142,12 +142,12 @@ export default function MainLayout() {
     <div className="flex h-screen bg-stone-50 text-stone-900 overflow-hidden">
       {/* Sidebar - Desktop */}
       <aside className="hidden md:flex flex-col w-64 bg-white border-r border-stone-200 shadow-sm z-20">
-        <div className="p-6 border-b border-stone-100">
+        <div className="p-6 border-b border-stone-100 shrink-0">
           <h1 className="text-2xl font-bold text-orange-500 font-display tracking-tight">Woobar</h1>
           <p className="text-xs text-stone-400 mt-1 uppercase tracking-wider font-medium">Management System</p>
         </div>
         
-        <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">
+        <nav className="flex-1 min-h-0 px-4 py-6 space-y-6 overflow-y-auto">
           {navSections.map((section, idx) => (
             <div key={idx}>
               <h3 className="px-4 text-xs font-bold text-stone-400 uppercase tracking-wider mb-2">
@@ -204,7 +204,7 @@ export default function MainLayout() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-stone-100 space-y-1">
+        <div className="p-4 border-t border-stone-100 space-y-1 shrink-0">
           {user && (
             <div className="flex items-center gap-3 px-4 py-2 mb-1">
               <div className="w-8 h-8 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-sm font-bold uppercase">
