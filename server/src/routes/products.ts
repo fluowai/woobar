@@ -23,8 +23,14 @@ const updateProduct = z.object({
 });
 
 router.get('/', (req: Request, res: Response) => {
+  // B2 (pentest 2026-12-11): nunca `SELECT p.*` — a tabela products tem a
+  // coluna `webhook_secret`, que vazaria para qualquer usuário autenticado
+  // do tenant caso o campo fosse preenchido. Colunas listadas
+  // explicitamente, sem webhook_secret.
   const products = db.prepare(`
-    SELECT p.*, c.name as category_name FROM products p
+    SELECT p.id, p.establishment_id, p.category_id, p.name, p.description,
+      p.price, p.image, p.active, p.ncm, p.cfop, p.csosn, p.origin, p.unit,
+      p.created_at, c.name as category_name FROM products p
     LEFT JOIN categories c ON p.category_id = c.id
     WHERE p.establishment_id = ? AND p.active = 1
     ORDER BY c.sort_order, p.name
