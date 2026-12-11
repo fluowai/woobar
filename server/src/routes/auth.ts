@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import db from '../db/schema.js';
 import { generateToken, generateRefreshToken, verifyRefreshToken, authMiddleware, roleGuard, revokeAccessToken, revokeAllUserSessions, getTokenFromReq } from '../middleware/auth.js';
+import { lockedSecondsRemaining, recordFailedLogin, clearFailedLogins } from '../lib/login-attempts.js';
 import { validate, schemas } from '../lib/validate.js';
 import { canAssignRole } from '../lib/roles.js';
 import { v4 as uuid } from 'uuid';
@@ -11,6 +12,17 @@ const router = Router();
 
 router.post('/login', validate(schemas.login), (req: Request, res: Response) => {
   const { email, password } = req.body;
+
+  // B4: bloqueio progressivo da conta — verificado antes da senha e válido
+  // também para e-mails inexistentes, para não revelar se a conta existe.
+  const lockedSeconds = lockedSecondsRemaining(email);
+  if (lockedSeconds > 0) {
+    const retryMinutes = Math.max(1, Math.ceil(lockedSeconds / 60));
+    logAudit('unknown', 'login_blocked_locked', 'user', email);
+    res.set('Retry-After', String(lockedSeconds));
+    res.status(429).json({ error: `Muitas tentativas de login. Tente novamente em ${retryMinutes} minuto(s).` });
+    return;
+  }
 
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
   let passwordOk = false;
@@ -23,6 +35,9 @@ router.post('/login', validate(schemas.login), (req: Request, res: Response) => 
     }
   }
   if (!user || !passwordOk) {
+    // B4: a falha conta para o bloqueio (a tentativa que dispara o bloqueio
+    // ainda responde 401; o 429 só aparece nas tentativas seguintes).
+    recordFailedLogin(email);
     logAudit('unknown', 'login_failed', 'user', email);
     res.status(401).json({ error: 'Credenciais inválidas' });
     return;
@@ -40,6 +55,9 @@ router.post('/login', validate(schemas.login), (req: Request, res: Response) => 
     res.status(403).json({ error: 'Confirme seu e-mail para ativar sua conta. Verifique sua caixa de entrada.' });
     return;
   }
+
+  // Login com sucesso zera o contador de falhas do e-mail.
+  clearFailedLogins(email);
 
   const token = generateToken({
     id: user.id,
