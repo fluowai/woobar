@@ -9,6 +9,7 @@ import { logger } from './lib/logger.js';
 import jwt from 'jsonwebtoken';
 
 import { initializeChannelServices, stopAllChannelServices } from './services/orchestrator.js';
+import { scheduleCajuPayReconciliation } from './services/payments/service.js';
 import { bootstrapMegaAdmin } from './db/bootstrap-admin.js';
 
 bootstrapMegaAdmin(env.MEGA_ADMIN_EMAIL, env.MEGA_ADMIN_PASSWORD);
@@ -66,6 +67,7 @@ server.listen(env.PORT, '0.0.0.0', () => {
 
   initializeChannelServices();
   scheduleBackups();
+  scheduleCajuPayReconciliation();
 });
 
 let shuttingDown = false;

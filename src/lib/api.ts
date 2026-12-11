@@ -103,6 +103,9 @@ async function request(path: string, options: RequestInit = {}, retried = false)
 export const publicApi = {
   getKioskCatalog: (slug?: string) => request(slug ? `/kiosk/catalog?slug=${encodeURIComponent(slug)}` : '/kiosk/catalog'),
   createKioskOrder: (data: any) => request('/kiosk/orders', { method: 'POST', body: JSON.stringify(data) }),
+  // B7: o token do pedido vai no header X-Order-Token (também aceito no corpo).
+  createPublicPixCharge: (orderId: string, token: string, data: any) => request(`/payments/public/pix/order/${orderId}`, { method: 'POST', headers: { 'X-Order-Token': token }, body: JSON.stringify(data) }),
+  getPublicPaymentStatus: (id: string) => request(`/payments/public/status/${id}`),
 };
 
 export const api = {
@@ -147,6 +150,10 @@ export const api = {
   updateOrderItemStatus: (itemId: string, status: string) => request(`/tables/orders/items/${itemId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   closeTableOrder: (orderId: string, payment_method: string) => request(`/tables/orders/${orderId}/close`, { method: 'POST', body: JSON.stringify({ payment_method }) }),
   transferTableOrder: (orderId: string, to_table_id: string) => request(`/tables/orders/${orderId}/transfer`, { method: 'POST', body: JSON.stringify({ to_table_id }) }),
+
+  // Pagamentos PIX (QR real via gateway configurado no estabelecimento)
+  createTablePixCharge: (id: string, data: any) => request(`/payments/pix/table/${id}`, { method: 'POST', body: JSON.stringify(data) }),
+  createOrderPixCharge: (id: string, data: any) => request(`/payments/pix/order/${id}`, { method: 'POST', body: JSON.stringify(data) }),
 
   // Bar Tokens
   getTokens: (status?: string) => request(`/tokens?status=${status || ''}`),

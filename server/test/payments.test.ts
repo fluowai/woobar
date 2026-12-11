@@ -41,9 +41,9 @@ beforeAll(async () => {
     .run(waiterId, estId, 'Garcom Pay', 'waiter@pay.test', bcrypt.hashSync('Senha123', 10), 'waiter');
 
   db.prepare(`
-    INSERT INTO orders (id, establishment_id, customer_name, items_json, total, status, payment_method, payment_status, channel)
-    VALUES (?,?,?,?,?,?,?,?,?)
-  `).run(orderId, estId, 'Cliente Teste PIX', '[]', 55.0, 'pending', 'counter', 'unpaid', 'kiosk');
+    INSERT INTO orders (id, establishment_id, customer_name, items_json, total, status, payment_method, payment_status, channel, payment_token)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
+  `).run(orderId, estId, 'Cliente Teste PIX', '[]', 55.0, 'pending', 'counter', 'unpaid', 'kiosk', 'tok-teste-pix-123');
 
   server = app.listen(0);
   const address = server.address();
@@ -96,6 +96,7 @@ describe('Módulo de Pagamentos Online & PIX Dinâmico (/api/payments)', () => {
       payer_name: 'Cliente Teste PIX',
       payer_email: 'cliente@teste.com',
       payer_cpf: '12345678909',
+      payment_token: 'tok-teste-pix-123',
     });
 
     expect(res.status).toBe(201);
@@ -116,17 +117,30 @@ describe('Módulo de Pagamentos Online & PIX Dinâmico (/api/payments)', () => {
     expect(statusData.amount).toBe(55.0);
   });
 
+  it('recusa cobrança PIX pública sem o token do pedido (B7)', async () => {
+    const noToken = await req('POST', `/api/payments/public/pix/order/${orderId}`, {
+      payer_name: 'Cliente Teste PIX',
+    });
+    expect(noToken.status).toBe(401);
+
+    const wrongToken = await req('POST', `/api/payments/public/pix/order/${orderId}`, {
+      payer_name: 'Cliente Teste PIX',
+      payment_token: 'token-errado',
+    });
+    expect(wrongToken.status).toBe(401);
+  });
+
   it('simula aprovação de pagamento e atualiza status do pedido para preparando e pago', async () => {
     const adminToken = await login('admin@pay.test', 'Senha123');
 
     // Cria outro pedido para simulação
     const newOrderId = uuid();
     db.prepare(`
-      INSERT INTO orders (id, establishment_id, customer_name, items_json, total, status, payment_method, payment_status, channel)
-      VALUES (?,?,?,?,?,?,?,?,?)
-    `).run(newOrderId, estId, 'Cliente Simulação', '[]', 32.5, 'pending', 'counter', 'unpaid', 'kiosk');
+      INSERT INTO orders (id, establishment_id, customer_name, items_json, total, status, payment_method, payment_status, channel, payment_token)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
+    `).run(newOrderId, estId, 'Cliente Simulação', '[]', 32.5, 'pending', 'counter', 'unpaid', 'kiosk', 'tok-simulacao-456');
 
-    const createRes = await req('POST', `/api/payments/public/pix/order/${newOrderId}`);
+    const createRes = await req('POST', `/api/payments/public/pix/order/${newOrderId}`, { payment_token: 'tok-simulacao-456' });
     expect(createRes.status).toBe(201);
     const payment = await createRes.json();
 

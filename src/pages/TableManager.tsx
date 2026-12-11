@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Users, Coffee, Clock, DollarSign, X, Plus, Loader2, Sparkles, Printer } from 'lucide-react';
 import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
+import PixPaymentModal from '../components/PixPaymentModal';
 
 type TableStatus = 'free' | 'occupied' | 'reserved' | 'dirty';
 type Table = { id: string; name: string; seats: number; status: TableStatus };
@@ -20,6 +21,7 @@ export default function TableManager() {
   const [showNewTable, setShowNewTable] = useState(false);
   const [newTableName, setNewTableName] = useState('');
   const [newTableSeats, setNewTableSeats] = useState(4);
+  const [pixPayment, setPixPayment] = useState<any>(null);
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
 
@@ -90,7 +92,25 @@ export default function TableManager() {
   const closeAccount = async () => {
     const order = currentOrder || orderByTable.get(selected?.id); if (!order) return;
     setBusy(true);
-    try { await api.closeTableOrder(order.id, payment); await load(); setSelected(null); setDetail(null); }
+    try {
+      if (payment === 'pix') {
+        // PIX com QR real: gera a cobrança e aguarda a confirmação no modal.
+        // A conta só fecha quando o pagamento é aprovado.
+        const charge = await api.createTablePixCharge(order.id, {});
+        setPixPayment(charge);
+      } else {
+        await api.closeTableOrder(order.id, payment); await load(); setSelected(null); setDetail(null);
+      }
+    }
+    catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  const handlePixApproved = async () => {
+    const order = currentOrder || orderByTable.get(selected?.id);
+    setPixPayment(null);
+    if (!order) return;
+    setBusy(true);
+    try { await api.closeTableOrder(order.id, 'pix'); await load(); setSelected(null); setDetail(null); }
     catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -166,5 +186,6 @@ export default function TableManager() {
         </>}
       </div>
     </motion.div></div>}</AnimatePresence>
+    {pixPayment && <PixPaymentModal payment={pixPayment} onApproved={handlePixApproved} onClose={() => setPixPayment(null)} />}
   </div>;
 }
