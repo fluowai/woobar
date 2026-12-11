@@ -20,6 +20,8 @@ export default function TableManager() {
   const [showNewTable, setShowNewTable] = useState(false);
   const [newTableName, setNewTableName] = useState('');
   const [newTableSeats, setNewTableSeats] = useState(4);
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [transferTarget, setTransferTarget] = useState('');
 
   const load = async () => {
     try {
@@ -33,7 +35,7 @@ export default function TableManager() {
   const currentOrder = selected ? orderByTable.get(selected.id) : null;
 
   const selectTable = async (table: Table) => {
-    setSelected(table); setDetail(null); setShowProducts(false);
+    setSelected(table); setDetail(null); setShowProducts(false); setShowTransfer(false); setTransferTarget('');
     const order = orderByTable.get(table.id);
     if (order) { try { setDetail(await api.getTableOrder(order.id)); } catch {} }
   };
@@ -70,6 +72,19 @@ export default function TableManager() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const transferOrder = async () => {
+    const order = currentOrder || orderByTable.get(selected?.id); if (!order || !transferTarget) return;
+    setBusy(true);
+    try {
+      await api.transferTableOrder(order.id, transferTarget);
+      const dest = tables.find(t => t.id === transferTarget) || null;
+      await load();
+      setShowTransfer(false); setTransferTarget('');
+      if (dest) { setSelected(dest); try { setDetail(await api.getTableOrder(order.id)); } catch {} }
+    }
+    catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
 
   const closeAccount = async () => {
@@ -123,6 +138,21 @@ export default function TableManager() {
           {showProducts && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto border rounded-2xl p-2">{products.map(p=><button disabled={busy} key={p.id} onClick={()=>addItem(p)} className="p-3 text-left rounded-xl hover:bg-orange-50 border border-stone-100 flex justify-between gap-2"><span><strong className="block text-sm">{p.name}</strong><small className="text-stone-500">{formatBRL(Number(p.price))}</small></span><Plus className="w-4 h-4 text-orange-500" /></button>)}</div>}
           <div className="bg-stone-50 rounded-2xl p-4"><h3 className="font-bold mb-3 flex gap-2"><Clock className="w-4 h-4" />Resumo da comanda</h3><div className="space-y-2 max-h-48 overflow-y-auto">{detail?.items?.map((item:any)=><div key={item.id} className="flex justify-between text-sm"><span>{item.quantity}x {item.product_name}</span><span>{formatBRL((item.quantity*item.price))}</span></div>)}{!detail?.items?.length&&<p className="text-sm text-stone-400">Nenhum item adicionado.</p>}</div><div className="border-t mt-3 pt-3 flex justify-between font-bold text-lg"><span>Total</span><span>{formatBRL(Number(detail?.total || currentOrder?.total || 0))}</span></div></div>
           <div><label className="text-xs font-bold text-stone-500">FORMA DE PAGAMENTO</label><div className="grid grid-cols-3 gap-2 mt-2">{[['pix','PIX'],['card','Cartao'],['cash','Dinheiro']].map(([v,l])=><button key={v} onClick={()=>setPayment(v)} className={cn('py-3 rounded-xl border font-bold text-sm',payment===v?'bg-stone-900 text-white border-stone-900':'bg-white')}>{l}</button>)}</div></div>
+          <div>
+            <button disabled={busy} onClick={() => setShowTransfer(v => !v)} className="w-full py-3 bg-white border rounded-xl font-bold text-sm text-stone-700">Transferir comanda para outra mesa</button>
+            {showTransfer && <div className="mt-2 bg-stone-50 rounded-2xl border p-3 space-y-2">
+              {tables.filter(t => t.status === 'free').length === 0
+                ? <p className="text-sm text-stone-500">Nenhuma mesa livre disponível para transferência.</p>
+                : <>
+                  <label className="text-xs font-bold text-stone-500">MESA DE DESTINO (LIVRE)</label>
+                  <select value={transferTarget} onChange={e => setTransferTarget(e.target.value)} className="w-full p-3 rounded-xl border font-bold bg-white">
+                    <option value="">Escolha a mesa...</option>
+                    {tables.filter(t => t.status === 'free').map(t => <option key={t.id} value={t.id}>{t.name} ({t.seats} lugares)</option>)}
+                  </select>
+                  <button disabled={busy || !transferTarget} onClick={transferOrder} className="w-full py-3 bg-stone-900 text-white rounded-xl font-bold disabled:opacity-50">{busy ? 'Transferindo...' : 'Confirmar transferência'}</button>
+                </>}
+            </div>}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button disabled={busy} onClick={printAccount} className="w-full py-4 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors">
               <Printer className="w-5 h-5 text-stone-600" />

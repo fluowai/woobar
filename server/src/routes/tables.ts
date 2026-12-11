@@ -117,4 +117,36 @@ router.post('/orders/:id/close', roleGuard('admin', 'manager', 'waiter', 'attend
   res.json({ success: true });
 });
 
+// Transfere uma comanda aberta para outra mesa do mesmo estabelecimento.
+// Origem é liberada e destino passa a ocupado; tudo dentro de uma transação.
+router.post('/orders/:id/transfer', roleGuard('admin', 'manager', 'waiter', 'attendant'), validate(schemas.transferTableOrder), (req: Request, res: Response) => {
+  const { to_table_id } = req.body;
+  const order = db.prepare('SELECT * FROM table_orders WHERE id = ? AND establishment_id = ?').get(req.params.id, req.user!.establishment_id) as any;
+  if (!order) { res.status(404).json({ error: 'Comanda não encontrada' }); return; }
+  if (order.status !== 'open') { res.status(409).json({ error: 'Só é possível transferir uma comanda aberta' }); return; }
+  if (to_table_id === order.table_id) { res.status(400).json({ error: 'A mesa de destino é a mesma da comanda' }); return; }
+  const dest = db.prepare('SELECT * FROM tables WHERE id = ? AND establishment_id = ?').get(to_table_id, req.user!.establishment_id) as any;
+  if (!dest) { res.status(404).json({ error: 'Mesa de destino não encontrada' }); return; }
+  if (dest.status !== 'free') { res.status(409).json({ error: 'A mesa de destino não está livre' }); return; }
+  const destOrder = db.prepare("SELECT id FROM table_orders WHERE table_id = ? AND establishment_id = ? AND status = 'open'").get(to_table_id, req.user!.establishment_id) as any;
+  if (destOrder) { res.status(409).json({ error: 'A mesa de destino já possui uma comanda aberta' }); return; }
+
+  const transfer = db.transaction(() => {
+    db.prepare('UPDATE table_orders SET table_id = ? WHERE id = ?').run(to_table_id, req.params.id);
+    // Origem libera só se não restar outra comanda aberta nela (não deve haver,
+    // mas a guarda mantém o status consistente).
+    const remaining = db.prepare("SELECT id FROM table_orders WHERE table_id = ? AND establishment_id = ? AND status = 'open'").get(order.table_id, req.user!.establishment_id);
+    if (!remaining) {
+      db.prepare('UPDATE tables SET status = ? WHERE id = ? AND establishment_id = ?').run('free', order.table_id, req.user!.establishment_id);
+    }
+    db.prepare('UPDATE tables SET status = ? WHERE id = ? AND establishment_id = ?').run('occupied', to_table_id, req.user!.establishment_id);
+  });
+  transfer();
+  try {
+    db.prepare('INSERT INTO audit_log (id, user_id, action, entity_type, entity_id, details_json) VALUES (?,?,?,?,?,?)')
+      .run(uuid(), req.user!.id, 'transfer', 'table_order', req.params.id, JSON.stringify({ from_table_id: order.table_id, to_table_id }));
+  } catch {}
+  res.json({ success: true, id: order.id, from_table_id: order.table_id, table_id: to_table_id });
+});
+
 export default router;
