@@ -54,8 +54,17 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
-      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
+      // B6 (pentest 2026-12-11): sem 'unsafe-inline' em script-src e
+      // style-src. Verificado: index.html só tem <script type="module">
+      // externo; não há <style> nem scripts inline em src/; os estilos
+      // inline do React (style={{...}}) usam CSSOM e não precisam de
+      // 'unsafe-inline'; Tailwind v4 compila para CSS externo. Ressalva:
+      // o Google Maps (opcional, só com VITE_GOOGLE_MAPS_API_KEY) injeta
+      // <style> via JS API — com esta CSP os controles do mapa Google
+      // podem renderizar sem estilo. O mapa padrão (Leaflet/Esri, sem
+      // chave) não é afetado. Se o Google Maps for usado, ver PR.
+      scriptSrc: ["'self'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
+      styleSrc: ["'self'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
       imgSrc: [
         "'self'", 'data:', 'blob:',
         'https://images.unsplash.com',
