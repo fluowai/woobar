@@ -17,11 +17,14 @@ export default function TableManager() {
   const [payment, setPayment] = useState('pix');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showNewTable, setShowNewTable] = useState(false);
+  const [newTableName, setNewTableName] = useState('');
+  const [newTableSeats, setNewTableSeats] = useState(4);
 
   const load = async () => {
     try {
       const [tableData, orderData, productData] = await Promise.all([api.getTables(), api.getTableOrders(), api.getProducts()]);
-      setTables(tableData); setOpenOrders(orderData); setProducts(productData); setError('');
+      setTables(Array.isArray(tableData) ? tableData : []); setOpenOrders(Array.isArray(orderData) ? orderData : []); setProducts(Array.isArray(productData) ? productData : []); setError('');
     } catch (e: any) { setError(e.message || 'Falha ao carregar mesas.'); }
   };
   useEffect(() => { load(); }, []);
@@ -33,6 +36,13 @@ export default function TableManager() {
     setSelected(table); setDetail(null); setShowProducts(false);
     const order = orderByTable.get(table.id);
     if (order) { try { setDetail(await api.getTableOrder(order.id)); } catch {} }
+  };
+
+  const createTable = async () => {
+    const name = newTableName.trim() || `Mesa ${tables.length + 1}`;
+    setBusy(true);
+    try { await api.createTable({ name, seats: newTableSeats }); await load(); setShowNewTable(false); setNewTableName(''); setNewTableSeats(4); }
+    catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
 
   const openTable = async () => {
@@ -81,9 +91,22 @@ export default function TableManager() {
   return <div className="space-y-5">
     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
       <div><h1 className="text-2xl md:text-3xl font-bold">Gestao de Mesas</h1><p className="text-stone-500">Comandas reais, cozinha e fechamento de conta integrados.</p></div>
-      <div className="flex gap-3 overflow-x-auto pb-1">{Object.entries(labels).map(([key,label]) => <div key={key} className="flex items-center gap-2 whitespace-nowrap text-sm"><span className={cn('w-3 h-3 rounded-full', key==='free'?'bg-emerald-500':key==='occupied'?'bg-orange-500':key==='reserved'?'bg-blue-500':'bg-red-500')} />{label}</div>)}</div>
+      <div className="flex items-center gap-3">
+        <div className="flex gap-3 overflow-x-auto pb-1">{Object.entries(labels).map(([key,label]) => <div key={key} className="flex items-center gap-2 whitespace-nowrap text-sm"><span className={cn('w-3 h-3 rounded-full', key==='free'?'bg-emerald-500':key==='occupied'?'bg-orange-500':key==='reserved'?'bg-blue-500':'bg-red-500')} />{label}</div>)}</div>
+        <button onClick={() => setShowNewTable(v => !v)} className="shrink-0 px-4 py-2 bg-stone-900 text-white rounded-xl font-bold text-sm flex items-center gap-2"><Plus className="w-4 h-4" />Nova Mesa</button>
+      </div>
     </div>
     {error && <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl text-sm">{error}</div>}
+    {showNewTable && <div className="bg-white rounded-2xl border p-4 flex flex-col sm:flex-row gap-3 sm:items-end">
+      <label className="flex-1"><span className="text-xs font-bold text-stone-500">NOME DA MESA</span><input value={newTableName} onChange={e => setNewTableName(e.target.value)} placeholder={`Mesa ${tables.length + 1}`} className="w-full mt-1 p-3 rounded-xl border font-bold" /></label>
+      <label><span className="text-xs font-bold text-stone-500">LUGARES</span><input type="number" min={1} max={50} value={newTableSeats} onChange={e => setNewTableSeats(Number(e.target.value) || 4)} className="w-full mt-1 p-3 rounded-xl border font-bold sm:w-24" /></label>
+      <button disabled={busy} onClick={createTable} className="px-5 py-3 bg-orange-500 text-white rounded-xl font-bold disabled:opacity-50">{busy ? 'Criando...' : 'Criar mesa'}</button>
+    </div>}
+    {tables.length === 0 && !showNewTable && <div className="bg-white rounded-2xl border border-dashed p-10 text-center">
+      <p className="font-bold text-stone-900">Nenhuma mesa cadastrada ainda</p>
+      <p className="text-sm text-stone-500 mt-1">Crie a primeira mesa para começar a abrir comandas.</p>
+      <button onClick={() => setShowNewTable(true)} className="mt-4 px-5 py-3 bg-stone-900 text-white rounded-xl font-bold text-sm">Criar primeira mesa</button>
+    </div>}
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-5">
       {tables.map(table => { const order = orderByTable.get(table.id); return <motion.button key={table.id} layout onClick={() => selectTable(table)} className={cn('relative min-h-36 md:aspect-square p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 text-center shadow-sm active:scale-95', statusColors[table.status], table.status==='free'&&'border-dashed')}>
         <span className="absolute top-3 right-3 text-[10px] font-bold opacity-60">{table.seats} lug.</span><div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-white/70 flex items-center justify-center text-xl font-bold">{table.name.replace(/\D/g,'') || table.name.slice(0,2)}</div><strong className="text-sm uppercase">{table.name}</strong><span className="text-xs">{labels[table.status]}</span>{order && <span className="font-mono font-bold">R$ {Number(order.total).toFixed(2)}</span>}

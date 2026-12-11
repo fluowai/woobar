@@ -101,7 +101,7 @@ async function request(path: string, options: RequestInit = {}, retried = false)
 }
 
 export const publicApi = {
-  getKioskCatalog: () => request('/kiosk/catalog'),
+  getKioskCatalog: (slug?: string) => request(slug ? `/kiosk/catalog?slug=${encodeURIComponent(slug)}` : '/kiosk/catalog'),
   createKioskOrder: (data: any) => request('/kiosk/orders', { method: 'POST', body: JSON.stringify(data) }),
 };
 
@@ -138,6 +138,7 @@ export const api = {
 
   // Tables & Comanda
   getTables: () => request('/tables'),
+  createTable: (data: any) => request('/tables', { method: 'POST', body: JSON.stringify(data) }),
   updateTableStatus: (id: string, status: string) => request(`/tables/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   getTableOrders: () => request('/tables/orders'),
   getTableOrder: (id: string) => request(`/tables/orders/${id}`),

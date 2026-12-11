@@ -121,6 +121,12 @@ export const schemas = {
     description: z.string().optional(),
   }),
 
+  createTable: z.object({
+    name: z.string().min(1, 'Nome da mesa é obrigatório'),
+    seats: z.number().int().min(1).max(50).optional().default(4),
+    shape: z.enum(['square', 'round', 'rectangle']).optional().default('square'),
+  }),
+
   createTicketType: z.object({
     name: z.string().min(1, 'Nome é obrigatório'),
     price: z.number().positive('Preço deve ser positivo'),

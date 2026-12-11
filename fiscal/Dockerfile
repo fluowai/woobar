@@ -1,4 +1,9 @@
 FROM composer:2 AS vendor
+# O composer valida as extensões exigidas em composer.json (curl/dom/mbstring/
+# openssl/soap/xml/zip) já no `composer install`; a imagem composer:2 não traz
+# ext-soap. Instalar as extensões aqui (mesmo instalador do estágio final).
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/bin/
+RUN install-php-extensions curl dom mbstring openssl soap xml zip
 WORKDIR /app
 COPY composer.json ./
 RUN composer install --no-dev --no-interaction --optimize-autoloader --no-scripts

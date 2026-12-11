@@ -14,15 +14,27 @@ export default function Kiosk() {
   const [result, setResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notConfigured, setNotConfigured] = useState(false);
+  // O totem é por estabelecimento: o slug vem da URL (?slug=meu-bar).
+  // Sem slug válido o servidor responde 404 e o totem mostra o estado
+  // "não configurado" — nunca o cardápio de outro bar (G15).
+  const [slug] = useState(() => new URLSearchParams(window.location.search).get('slug') || '');
 
-  useEffect(() => { publicApi.getKioskCatalog().then(setCatalog).catch((e:any)=>setError(e.message)); }, []);
+  useEffect(() => {
+    publicApi.getKioskCatalog(slug || undefined).then(setCatalog).catch((e:any)=>{
+      setError(e.message);
+      if (/n[aã]o encontrado/i.test(e.message || '')) setNotConfigured(true);
+    });
+  }, [slug]);
   const categories = useMemo(() => ['Todos', ...Array.from(new Set(catalog.products.map((p:any)=>p.category).filter(Boolean)))], [catalog.products]) as string[];
   const visible = catalog.products.filter((p:any) => (category==='Todos'||p.category===category) && p.name.toLowerCase().includes(search.toLowerCase()));
   const count = (Object.values(cart) as number[]).reduce((a, b) => a + b, 0);
   const total = catalog.products.reduce((sum:number,p:any)=>sum+(cart[p.id]||0)*Number(p.price),0);
   const change = (id:string, delta:number) => setCart(prev => { const qty=Math.max(0,(prev[id]||0)+delta); const next={...prev}; if(qty) next[id]=qty; else delete next[id]; return next; });
-  const finish = async () => { setBusy(true); setError(''); try { const order=await publicApi.createKioskOrder({ customer_name: customer||'Cliente Totem', payment_method: payment, items:Object.entries(cart).map(([product_id,quantity])=>({product_id,quantity})) }); setResult(order); setStep('success'); setCart({}); } catch(e:any){setError(e.message);} finally{setBusy(false);} };
+  const finish = async () => { setBusy(true); setError(''); try { const order=await publicApi.createKioskOrder({ slug, customer_name: customer||'Cliente Totem', payment_method: payment, items:Object.entries(cart).map(([product_id,quantity])=>({product_id,quantity})) }); setResult(order); setStep('success'); setCart({}); } catch(e:any){setError(e.message);} finally{setBusy(false);} };
   const restart=()=>{setStep('menu');setResult(null);setCustomer('');setPayment('counter');};
+
+  if(notConfigured) return <div className="min-h-screen bg-stone-100 flex items-center justify-center p-6"><div className="text-center max-w-md bg-white rounded-3xl shadow-sm border p-8"><Store className="w-12 h-12 mx-auto mb-4 text-orange-500"/><h1 className="text-2xl font-bold text-stone-900">Totem não configurado</h1><p className="text-stone-500 mt-2">Este totem ainda não está vinculado a um estabelecimento. Peça ao responsável o link do totem com o slug do bar (ex.: /totem?slug=meu-bar).</p></div></div>;
 
   if(step==='success') return <div className="min-h-screen bg-emerald-600 text-white flex items-center justify-center p-6"><div className="text-center max-w-lg"><CheckCircle className="w-24 h-24 mx-auto mb-6"/><h1 className="text-4xl md:text-6xl font-bold">Pedido recebido!</h1><p className="text-xl mt-4 opacity-90">Acompanhe pelo numero</p><div className="text-6xl md:text-8xl font-black my-8 tracking-widest">{result?.order_number}</div><p className="text-xl">Total: R$ {Number(result?.total).toFixed(2)}</p><button onClick={restart} className="mt-10 bg-white text-emerald-700 px-10 py-4 rounded-2xl font-bold text-lg">Novo pedido</button></div></div>;
 

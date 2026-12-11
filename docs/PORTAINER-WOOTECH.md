@@ -31,11 +31,11 @@ Não coloque credenciais do Supabase, banco, JWT ou fiscal no arquivo versionado
 Use o `docker-compose.yml` deste repositório como arquivo da stack. Ele também pode ser colado diretamente no editor Web do Portainer. A imagem publicada é:
 
 ```text
-ghcr.io/fluowai/woobar:main
+ghcr.io/wootechsc/woobar:main
 ```
 
 Página do pacote no GitHub:
-https://github.com/fluowai/woobar/pkgs/container/woobar
+https://github.com/wootechsc/woobar/pkgs/container/woobar
 
 A rede está configurada como externa com o nome exato `woo-network`.
 

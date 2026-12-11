@@ -10,11 +10,11 @@ export default function CustomersCRM() {
   const [selected, setSelected] = useState<any>(null);
 
   useEffect(() => {
-    api.getCustomers().then(setCustomers).catch(() => {});
+    api.getCustomers().then((r) => setCustomers(Array.isArray(r) ? r : [])).catch(() => {});
   }, []);
 
   const filtered = customers.filter((c: any) =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
+    (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
     c.email?.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -34,15 +34,22 @@ export default function CustomersCRM() {
 
         <div className="flex-1 overflow-y-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filtered.length === 0 && (
+              <div className="md:col-span-2 bg-white rounded-2xl border border-dashed border-stone-200 p-10 text-center">
+                <Users className="w-10 h-10 mx-auto mb-3 text-stone-300" />
+                <p className="font-bold text-stone-900">{search ? `Nenhum cliente encontrado para "${search}"` : 'Nenhum cliente cadastrado ainda'}</p>
+                <p className="text-sm text-stone-500 mt-1">{search ? 'Tente outra busca.' : 'Os clientes aparecem aqui quando fazem o primeiro pedido ou cadastro.'}</p>
+              </div>
+            )}
             {filtered.map((c: any) => (
               <motion.div key={c.id} layout onClick={() => setSelected(c)}
                 className={cn("bg-white p-5 rounded-2xl border shadow-sm cursor-pointer transition-all hover:shadow-md", selected?.id === c.id ? "border-orange-500 ring-2 ring-orange-200" : "border-stone-100")}>
                 <div className="flex items-center gap-4 mb-3">
                   <div className="w-12 h-12 rounded-full bg-stone-100 flex items-center justify-center text-lg font-bold text-stone-600">
-                    {c.name.charAt(0)}
+                    {(c.name || '?').charAt(0)}
                   </div>
                   <div>
-                    <h3 className="font-bold text-stone-900 text-lg">{c.name}</h3>
+                    <h3 className="font-bold text-stone-900 text-lg">{c.name || 'Sem nome'}</h3>
                     <div className="flex items-center gap-2 text-xs text-stone-500">
                       <Mail className="w-3 h-3" /> {c.email || '---'}
                     </div>

@@ -9,25 +9,30 @@ export default function Reports() {
   const [dre, setDre] = useState<any>(null);
   const [topProducts, setTopProducts] = useState<any[]>([]);
   const [period, setPeriod] = useState('today');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => { loadData(); }, [period]);
 
   const loadData = async () => {
+    setLoading(true);
     try {
-      const d = await api.getDashboard();
-      setDash(d);
-
       const end = new Date().toISOString().split('T')[0];
       let start = end;
       if (period === 'week') { const d = new Date(); d.setDate(d.getDate() - 7); start = d.toISOString().split('T')[0]; }
       if (period === 'month') { const d = new Date(); d.setDate(d.getDate() - 30); start = d.toISOString().split('T')[0]; }
 
-      const dreData = await api.getDRE(start, end);
+      // Chamadas independentes: uma falha não impede as outras de renderizar.
+      const [d, dreData, top] = await Promise.all([
+        api.getDashboard().catch(() => null),
+        api.getDRE(start, end).catch(() => null),
+        api.getTopProducts(start, end, 10).catch(() => []),
+      ]);
+      setDash(d);
       setDre(dreData);
-
-      const top = await api.getTopProducts(start, end, 10);
-      setTopProducts(top);
-    } catch {}
+      setTopProducts(Array.isArray(top) ? top : []);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -48,10 +53,10 @@ export default function Reports() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard title="Vendas Hoje" value={dash ? `R$ ${Number(dash.sales_today).toFixed(2)}` : '---'} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
-        <MetricCard title="Pedidos" value={dash?.orders_today || '---'} icon={Receipt} color="bg-blue-100 text-blue-600" />
-        <MetricCard title="Fichas Vendidas" value={dash?.tokens_today || '---'} icon={BarChart3} color="bg-purple-100 text-purple-600" />
-        <MetricCard title="Couvert Hoje" value={dash?.cover_today || '---'} icon={TrendingUp} color="bg-orange-100 text-orange-600" />
+        <MetricCard title="Vendas Hoje" value={loading ? '...' : `R$ ${Number(dash?.sales_today ?? 0).toFixed(2)}`} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
+        <MetricCard title="Pedidos" value={loading ? '...' : (dash?.orders_today ?? 0)} icon={Receipt} color="bg-blue-100 text-blue-600" />
+        <MetricCard title="Fichas Vendidas" value={loading ? '...' : (dash?.tokens_today ?? 0)} icon={BarChart3} color="bg-purple-100 text-purple-600" />
+        <MetricCard title="Couvert Hoje" value={loading ? '...' : `R$ ${Number(dash?.cover_today ?? 0).toFixed(2)}`} icon={TrendingUp} color="bg-orange-100 text-orange-600" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

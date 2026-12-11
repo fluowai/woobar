@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, MapPin, Clock, Users, Ticket, Check, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatEventDate } from '../lib/utils';
 import { api } from '../lib/api';
 
 const EVENTS = [
   {
     id: 1,
     title: 'Samba de Domingo',
-    date: '12 Nov 2023',
+    date: '2023-11-12',
     time: '16:00',
     location: 'Palco Principal',
     image: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
@@ -20,7 +20,7 @@ const EVENTS = [
   {
     id: 2,
     title: 'Noite de Jazz',
-    date: '15 Nov 2023',
+    date: '2023-11-15',
     time: '20:00',
     location: 'Lounge Bar',
     image: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&w=800&q=80',
@@ -32,7 +32,7 @@ const EVENTS = [
   {
     id: 3,
     title: 'Rock Classics',
-    date: '18 Nov 2023',
+    date: '2023-11-18',
     time: '21:00',
     location: 'Palco Principal',
     image: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?auto=format&fit=crop&w=800&q=80',
@@ -101,7 +101,7 @@ export default function Events() {
                   referrerPolicy="no-referrer"
                 />
                 <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-lg text-sm font-bold text-stone-900 shadow-sm">
-                {event.date ? new Date(`${event.date}T12:00:00`).toLocaleDateString('pt-BR') : ''}
+                {formatEventDate(event.date)}
                 </div>
               </div>
               <div className="p-5">
@@ -143,7 +143,7 @@ export default function Events() {
 
             <div className="p-6 border-b border-stone-100">
               <h4 className="font-bold text-xl text-stone-900 mb-1">{selectedEvent.title}</h4>
-              <p className="text-stone-500 text-sm">{selectedEvent.date} às {selectedEvent.time}</p>
+              <p className="text-stone-500 text-sm">{formatEventDate(selectedEvent.date)} às {selectedEvent.time}</p>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
