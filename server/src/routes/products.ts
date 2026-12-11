@@ -2,15 +2,15 @@ import { Router, Request, Response } from 'express';
 import { v4 as uuid } from 'uuid';
 import db from '../db/schema.js';
 import { authMiddleware, roleGuard } from '../middleware/auth.js';
-import { validate, schemas } from '../lib/validate.js';
+import { validate, schemas, noHtmlChars } from '../lib/validate.js';
 import { z } from 'zod';
 
 const router = Router();
 router.use(authMiddleware);
 
 const updateProduct = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
+  name: noHtmlChars('O nome do produto não pode conter < ou >').min(1).optional(),
+  description: noHtmlChars('A descrição do produto não pode conter < ou >').optional(),
   price: z.number().positive().optional(),
   category_id: z.string().optional(),
   image: z.string().optional(),

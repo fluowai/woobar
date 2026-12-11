@@ -15,6 +15,15 @@ export function validate(schema: ZodSchema) {
   };
 }
 
+// M2 (pentest 2026-12-11): XSS armazenado — nome/descrição de produto
+// persistiam HTML/JS cru (`<script>alert(1)</script>`) e voltavam crus em
+// GET /api/products e no catálogo. O React escapa na renderização, mas
+// qualquer consumidor que não escape (PDF, impressão, totem, cliente
+// externo) executaria o payload. Rejeitar `<` e `>` na entrada; `"` e `&`
+// continuam permitidos (legítimos em nomes, ex.: Caipirinha "Especial").
+export const noHtmlChars = (message = 'Não use < ou > neste campo') =>
+  z.string().refine((v) => !/[<>]/.test(v), { message });
+
 export const schemas = {
   login: z.object({
     email: z.string().email('Email inválido'),
@@ -38,8 +47,8 @@ export const schemas = {
   }),
 
   createProduct: z.object({
-    name: z.string().min(1),
-    description: z.string().optional().default(''),
+    name: noHtmlChars('O nome do produto não pode conter < ou >').min(1),
+    description: noHtmlChars('A descrição do produto não pode conter < ou >').optional().default(''),
     price: z.number().positive(),
     category_id: z.string().optional(),
     image: z.string().optional(),
