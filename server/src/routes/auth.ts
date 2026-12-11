@@ -34,6 +34,13 @@ router.post('/login', validate(schemas.login), (req: Request, res: Response) => 
     return;
   }
 
+  // M3: conta do registro público ainda sem e-mail confirmado.
+  if (user.status === 'pending_verification') {
+    logAudit(user.id, 'login_blocked_pending_verification', 'user', user.id);
+    res.status(403).json({ error: 'Confirme seu e-mail para ativar sua conta. Verifique sua caixa de entrada.' });
+    return;
+  }
+
   const token = generateToken({
     id: user.id,
     name: user.name,

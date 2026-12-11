@@ -18,6 +18,10 @@ export default function RegisterTenant() {
     password: '',
     phone: '',
   });
+  // M3: após o cadastro, a conta fica pendente de confirmação do e-mail.
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [resendMsg, setResendMsg] = useState('');
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     api.getSaasPlans()
@@ -40,6 +44,10 @@ export default function RegisterTenant() {
         setToken(res.token);
         alert('Parabéns! Seu bar/restaurante foi criado com sucesso. Você tem 14 dias grátis para testar todas as funcionalidades!');
         navigate('/');
+      } else if (res.requires_email_verification) {
+        // M3: o cadastro não devolve token — a conta só ativa após a
+        // confirmação do e-mail (link enviado ao dono).
+        setPendingEmail(res.email || formData.owner_email);
       }
     } catch (err: any) {
       setError(err.message || 'Erro ao realizar cadastro');
@@ -47,6 +55,52 @@ export default function RegisterTenant() {
       setLoading(false);
     }
   };
+
+  const handleResend = async () => {
+    setResendMsg('');
+    setResending(true);
+    try {
+      await api.resendVerification(pendingEmail);
+      setResendMsg('Se houver uma conta aguardando confirmação para este e-mail, um novo link foi enviado.');
+    } catch (err: any) {
+      setResendMsg(err.message || 'Não foi possível reenviar o link agora.');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  // M3: tela de "confirme seu e-mail" após o cadastro.
+  if (pendingEmail) {
+    return (
+      <div className="min-h-screen bg-stone-900 text-stone-100 flex flex-col items-center justify-center p-4 sm:p-8">
+        <div className="max-w-md w-full bg-stone-950/80 border border-stone-800/80 p-8 rounded-3xl shadow-2xl text-center">
+          <Mail className="w-12 h-12 text-orange-400 mx-auto mb-4" />
+          <h1 className="text-2xl font-black text-white mb-2">Confirme seu e-mail</h1>
+          <p className="text-sm text-stone-400 leading-relaxed">
+            Criamos sua conta! Enviamos um link de confirmação para <span className="text-white font-bold">{pendingEmail}</span>.
+            Clique no link para ativar sua conta e começar os 14 dias grátis.
+          </p>
+          <p className="text-xs text-stone-500 mt-3">Não encontrou? Verifique a caixa de spam ou lixo eletrônico.</p>
+          {resendMsg && (
+            <div className="mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-2xl text-xs font-semibold">
+              {resendMsg}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={resending}
+            className="w-full py-3 mt-6 bg-gradient-to-r from-orange-500 to-amber-500 text-stone-950 font-black text-sm rounded-2xl disabled:opacity-50"
+          >
+            {resending ? 'Enviando...' : 'Reenviar link de confirmação'}
+          </button>
+          <Link to="/login" className="block mt-4 text-sm font-bold text-stone-400 hover:text-white transition">
+            Voltar para o login
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-stone-900 text-stone-100 flex flex-col justify-between p-4 sm:p-8">

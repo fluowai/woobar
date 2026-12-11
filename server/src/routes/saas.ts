@@ -3,10 +3,13 @@ import { v4 as uuid } from 'uuid';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../db/schema.js';
-import { authMiddleware, roleGuard } from '../middleware/auth.js';
+import { authMiddleware, roleGuard, generateToken, generateRefreshToken } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
 import { z } from 'zod';
 import { validate } from '../lib/validate.js';
+import { verifyCaptcha } from '../lib/captcha.js';
+import { createEmailVerification, consumeEmailVerification, sendVerificationEmail } from '../lib/email-verification.js';
+import { logger } from '../lib/logger.js';
 
 const router = Router();
 
@@ -36,20 +39,31 @@ const publicRegisterSchema = z.object({
   password: z.string().min(8, 'Senha deve ter no mínimo 8 caracteres').regex(/[A-Za-z]/, 'Senha deve conter pelo menos uma letra').regex(/[0-9]/, 'Senha deve conter pelo menos um número'),
   phone: z.string().optional(),
   plan_slug: z.string().default('pro'),
+  // M3: token do CAPTCHA (Turnstile/hCaptcha). Obrigatório só quando o
+  // provedor está configurado (ver lib/captcha.ts).
+  captcha_token: z.string().optional(),
 });
 
-router.post('/register', validate(publicRegisterSchema), (req: Request, res: Response) => {
-  const { establishment_name, slug, owner_name, owner_email, password, phone, plan_slug } = req.body;
+// B1: mensagem genérica única para o registro público — a resposta anterior
+// distinguia "e-mail já cadastrado" de "slug em uso" e permitia enumerar
+// e-mails com conta no Woobar. Os dois conflitos devolvem o mesmo 400.
+const REGISTER_CONFLICT_MESSAGE = 'Não foi possível concluir o cadastro. Verifique os dados informados e tente novamente.';
 
-  const existingSlug = db.prepare('SELECT id FROM establishments WHERE slug = ?').get(slug);
-  if (existingSlug) {
-    res.status(400).json({ error: 'Este identificador (slug) já está em uso por outro estabelecimento' });
+router.post('/register', validate(publicRegisterSchema), async (req: Request, res: Response) => {
+  const { establishment_name, slug, owner_name, owner_email, password, phone, plan_slug, captcha_token } = req.body;
+
+  // M3: CAPTCHA (quando configurado) antes de qualquer escrita.
+  const captcha = await verifyCaptcha(captcha_token, req.ip);
+  if (captcha.enforced && !captcha.ok) {
+    res.status(400).json({ error: 'Verificação de segurança falhou. Tente novamente.' });
     return;
   }
 
+  // B1: e-mail e slug conferidos sem revelar qual dos dois conflita.
+  const existingSlug = db.prepare('SELECT id FROM establishments WHERE slug = ?').get(slug);
   const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(owner_email);
-  if (existingUser) {
-    res.status(400).json({ error: 'Este e-mail já está cadastrado no sistema' });
+  if (existingSlug || existingUser) {
+    res.status(400).json({ error: REGISTER_CONFLICT_MESSAGE });
     return;
   }
 
@@ -78,10 +92,11 @@ router.post('/register', validate(publicRegisterSchema), (req: Request, res: Res
       VALUES (?, ?)
     `).run(establishmentId, establishment_name);
 
-    // 3. Cria o usuário Admin proprietário da conta
+    // 3. Cria o usuário Admin proprietário da conta — M3: PENDENTE de
+    // verificação de e-mail; o login o rejeita até a confirmação.
     db.prepare(`
       INSERT INTO users (id, establishment_id, name, email, password_hash, role, status)
-      VALUES (?, ?, ?, ?, ?, 'admin', 'active')
+      VALUES (?, ?, ?, ?, ?, 'admin', 'pending_verification')
     `).run(userId, establishmentId, owner_name, owner_email, passwordHash);
 
     // 4. Cria a assinatura no período de Trial de 14 dias
@@ -101,18 +116,66 @@ router.post('/register', validate(publicRegisterSchema), (req: Request, res: Res
     }
   })();
 
-  const token = jwt.sign(
-    { id: userId, email: owner_email, role: 'admin', establishment_id: establishmentId, name: owner_name },
-    env.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
+  // M3: nenhum token é devolvido aqui — a conta só é ativada após a
+  // confirmação do e-mail (POST /api/saas/verify-email). Antes, o registro
+  // entregava um JWT de 7 dias sem provar o e-mail.
+  const verificationToken = createEmailVerification(userId);
+  const { sent } = sendVerificationEmail(owner_email, owner_name, verificationToken);
+  if (!sent) {
+    logger.warn('Registro criado com verificação de e-mail pendente (provedor não configurado)', { email: owner_email });
+  }
 
   res.status(201).json({
     success: true,
-    message: 'Conta criada com sucesso! 14 dias de teste liberados.',
-    token,
-    user: { id: userId, name: owner_name, email: owner_email, role: 'admin', establishment_id: establishmentId }
+    requires_email_verification: true,
+    message: 'Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme para ativar sua conta e começar os 14 dias de teste.',
+    email: owner_email,
   });
+});
+
+// M3: confirmação do e-mail do registro público. Ativa a conta e devolve o
+// JWT no mesmo formato do login (2h + refresh) — nunca mais 7 dias.
+router.post('/verify-email', validate(z.object({ token: z.string().min(1, 'Token é obrigatório') })), (req: Request, res: Response) => {
+  const userId = consumeEmailVerification(req.body.token);
+  if (!userId) {
+    res.status(400).json({ error: 'Link de confirmação inválido ou expirado. Solicite um novo link.' });
+    return;
+  }
+
+  const user = db.prepare('SELECT id, name, email, role, establishment_id FROM users WHERE id = ?').get(userId) as any;
+  if (!user) {
+    res.status(400).json({ error: 'Link de confirmação inválido ou expirado. Solicite um novo link.' });
+    return;
+  }
+
+  const token = generateToken({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    establishment_id: user.establishment_id,
+  });
+  const refreshToken = generateRefreshToken(user.id);
+
+  res.json({
+    success: true,
+    message: 'E-mail confirmado! Sua conta está ativa.',
+    token,
+    refreshToken,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, establishment_id: user.establishment_id },
+  });
+});
+
+// M3: reenvio do link de confirmação. Resposta sempre idêntica (200
+// genérico) para não revelar se o e-mail existe ou se a conta já está ativa.
+router.post('/resend-verification', validate(z.object({ email: z.string().email('E-mail válido é obrigatório') })), (req: Request, res: Response) => {
+  const generic = { success: true, message: 'Se houver uma conta aguardando confirmação para este e-mail, um novo link foi enviado.' };
+  const user = db.prepare("SELECT id, name, email FROM users WHERE email = ? AND status = 'pending_verification'").get(req.body.email) as any;
+  if (user) {
+    const token = createEmailVerification(user.id);
+    sendVerificationEmail(user.email, user.name, token);
+  }
+  res.json(generic);
 });
 
 // ==========================================

@@ -29,6 +29,7 @@ const PrintingSettings = lazy(() => import('./pages/PrintingSettings'));
 const FiscalPage = lazy(() => import('./pages/FiscalPage'));
 const SaasMaster = lazy(() => import('./pages/SaasMaster'));
 const RegisterTenant = lazy(() => import('./pages/RegisterTenant'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const SupportAdmin = lazy(() => import('./pages/SupportAdmin'));
 
 function PageLoader() {
@@ -88,6 +89,7 @@ export default function App() {
           <Route path="/cardapio" element={<QRMenu />} />
           <Route path="/totem" element={<Kiosk />} />
           <Route path="/cadastrar" element={<RegisterTenant />} />
+          <Route path="/verificar-email" element={<VerifyEmail />} />
           {!user ? (
             <>
               <Route path="/login" element={<Login />} />
