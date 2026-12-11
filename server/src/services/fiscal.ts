@@ -15,7 +15,7 @@ export interface FiscalSettings {
   ie: string;
   crt: number;
   uf: string;
-  ibge_code: number;
+  ibge_code: number | null;
   city: string;
   street: string;
   number: string;
@@ -109,9 +109,14 @@ export function saveFiscalSettings(establishmentId: string, data: any) {
     (merged.cnpj || '').replace(/\D/g, ''),
     (merged.ie || '').replace(/\D/g, ''),
     merged.crt ?? 1,
-    (merged.uf || 'SP').toUpperCase(),
-    merged.ibge_code ?? 3550308,
-    merged.city || 'São Paulo',
+    // Campos em branco ficam em branco/nulos — nunca viram SP/São Paulo/3550308.
+    // Os valores de exemplo fiscal foram removidos: não existe UF/cidade/IBGE padrão.
+    (merged.uf || '').toString().trim().toUpperCase(),
+    (() => {
+      const ibge = Number(merged.ibge_code);
+      return Number.isInteger(ibge) && ibge > 0 ? ibge : null;
+    })(),
+    (merged.city || '').toString().trim(),
     merged.street || '',
     merged.number || '',
     merged.complement || '',
