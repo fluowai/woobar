@@ -146,6 +146,7 @@ export const api = {
   addTableOrderItem: (orderId: string, data: any) => request(`/tables/orders/${orderId}/items`, { method: 'POST', body: JSON.stringify(data) }),
   updateOrderItemStatus: (itemId: string, status: string) => request(`/tables/orders/items/${itemId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   closeTableOrder: (orderId: string, payment_method: string) => request(`/tables/orders/${orderId}/close`, { method: 'POST', body: JSON.stringify({ payment_method }) }),
+  transferTableOrder: (orderId: string, to_table_id: string) => request(`/tables/orders/${orderId}/transfer`, { method: 'POST', body: JSON.stringify({ to_table_id }) }),
 
   // Bar Tokens
   getTokens: (status?: string) => request(`/tokens?status=${status || ''}`),

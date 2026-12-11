@@ -164,6 +164,10 @@ export const schemas = {
     message: 'Nome e preço são obrigatórios quando o produto não é do cardápio',
   }),
 
+  transferTableOrder: z.object({
+    to_table_id: z.string().min(1, 'Mesa de destino é obrigatória'),
+  }),
+
   validateCode: z.object({
     code: z.string().min(1, 'Código é obrigatório'),
   }),
