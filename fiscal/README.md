@@ -15,6 +15,7 @@ método `POST` com JSON.
 | `GET /health` | Healthcheck (sem autenticação) |
 | `POST /status` | Status do serviço da SEFAZ (`empresa` + `certificado`) |
 | `POST /nfce/emitir` | Monta, assina (A1), gera QR Code e envia síncrono → XML protocolado |
+| `POST /nfce/preview` | **Harness offline**: monta o XML e valida contra o XSD, SEM certificado, SEM assinatura e SEM envio à SEFAZ (`empresa` + `nota`, sem `certificado`) |
 | `POST /nfce/cancelar` | Evento de cancelamento (chave + protocolo + justificativa ≥ 15) |
 | `POST /nfce/inutilizar` | Inutilização de faixa de numeração |
 
@@ -59,6 +60,45 @@ método `POST` com JSON.
 ```
 
 `crt: 1` (Simples) usa `csosn` por item; demais regimes usam `cst` + `p_icms`/`v_icms`.
+
+## Preview offline (`POST /nfce/preview`) — sem certificado, sem SEFAZ
+
+Monta o XML da NFC-e com os mesmos builders do `/nfce/emitir` e valida
+contra o XSD da NFC-e v4.00 do sped-nfe. Não assina, não envia nada.
+Payload: `empresa` + `nota` (mesmo formato do emitir), **sem `certificado`**.
+Resposta: `status` (`preview_ok` | `preview_invalido`), `xml` (não assinado),
+`validacao` (`valid`, `xsd`, `erros`).
+
+O Node escolhe o grupo de imposto pelo CRT das settings (`server/src/services/fiscal.ts`,
+`mapFiscalTaxGroup`): CRT 1/2 → `csosn` do produto (default `102`); CRT 3 →
+`cst` do produto (default `00`) + `p_icms`/`v_icms`/`v_bc` (`icms_rate` do
+produto, default 17% SC — confirmar com o contador por produto/UF).
+
+A validação considera o XML válido quando o único desvio do XSD é a
+`<Signature>` ausente (a assinatura só existe após `signNFe` com o A1, no
+`/nfce/emitir`); qualquer outro erro invalida. A resposta traz
+`assinatura_pendente: true` e o aviso correspondente em `validacao.avisos`.
+
+Bugs latentes corrigidos junto (o `/nfce/emitir` nunca tinha conseguido
+montar um XML — nenhum deles aparecia sem certificado para testar):
+`buildEmit` validava `endereco.xLgr` no array errado (sempre 400);
+`taginfNFe` nunca era chamada (o `Make` exigia a chave de acesso — agora
+`buildChave` gera os 44 dígitos com cDV módulo 11 e `buildMake` é
+compartilhado por emitir/preview); `infNFeSupl`/QR Code nunca era emitido
+(agora `withSupl` injeta o QR v2 `{url}?p={chave}|2|{tpAmb}|{cscId}|{hash}`,
+hash = SHA1(chave + CSC), URL por UF/ambiente da tabela do sped-nfe);
+PIS/COFINS CST 99 omitiam `vBC` e o XSD rejeitava o `vPIS` órfão (agora
+`vBC`/`pPIS` default 0.00 quando não informados).
+
+Harness CLI (roda no container do fiscal ou local com `composer install`):
+
+```bash
+php tools/preview-nfce.php [--out-dir DIR] [--crt 1|3]
+# exit 0 só se todos os cenários validarem contra o XSD
+```
+
+Cenários: `crt3-marques` (Marques Informatica LTDA, CRT 3, SC — IE real pendente
+do Paulo/contador, placeholder no script) e `crt1-simples` (CSOSN 102).
 
 ## Respostas
 

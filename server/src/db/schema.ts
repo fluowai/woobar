@@ -64,6 +64,8 @@ export function initDatabase() {
       ncm TEXT DEFAULT '22030000',
       cfop TEXT DEFAULT '5102',
       csosn TEXT DEFAULT '102',
+      cst TEXT DEFAULT '00',
+      icms_rate REAL DEFAULT 17,
       origin INTEGER DEFAULT 0,
       unit TEXT DEFAULT 'UN',
       created_at TEXT DEFAULT (datetime('now'))
@@ -663,6 +665,14 @@ export function initDatabase() {
   }
   if (!productColumns.some(c => c.name === 'csosn')) {
     db.exec("ALTER TABLE products ADD COLUMN csosn TEXT DEFAULT '102'");
+  }
+  // Fiscal por CRT (2026-12-11): CST + alíquota ICMS para CRT 3 (Regime Normal).
+  // Default 17% = alíquota interna de SC; confirmar com o contador por produto/UF.
+  if (!productColumns.some(c => c.name === 'cst')) {
+    db.exec("ALTER TABLE products ADD COLUMN cst TEXT DEFAULT '00'");
+  }
+  if (!productColumns.some(c => c.name === 'icms_rate')) {
+    db.exec("ALTER TABLE products ADD COLUMN icms_rate REAL DEFAULT 17");
   }
   if (!productColumns.some(c => c.name === 'origin')) {
     db.exec("ALTER TABLE products ADD COLUMN origin INTEGER DEFAULT 0");

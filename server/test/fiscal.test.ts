@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
 import app from '../src/app.js';
 import db, { initDatabase } from '../src/db/schema.js';
-import { buildDanfeDocument, buildDanfeEscpos, formatChaveAcesso, saveFiscalSettings, getRawFiscalSettings } from '../src/services/fiscal.js';
+import { buildDanfeDocument, buildDanfeEscpos, formatChaveAcesso, saveFiscalSettings, getRawFiscalSettings, mapFiscalTaxGroup, DEFAULT_ICMS_RATE } from '../src/services/fiscal.js';
 
 let server: http.Server;
 let base: string;
@@ -123,6 +123,142 @@ describe('Módulo Fiscal NFC-e (/api/fiscal)', () => {
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.error).toContain('não encontrado');
+  });
+
+  describe('grupo de imposto por CRT (mapFiscalTaxGroup)', () => {
+    it('CRT 1 (Simples) usa CSOSN do produto, default 102, sem CST', () => {
+      expect(mapFiscalTaxGroup(1, { csosn: '102' }, 37)).toEqual({ csosn: '102' });
+      expect(mapFiscalTaxGroup(1, {}, 37)).toEqual({ csosn: '102' });
+      expect(mapFiscalTaxGroup(1, { csosn: '500', cst: '00', icms_rate: 17 }, 37)).toEqual({ csosn: '500' });
+    });
+
+    it('CRT 2 (Simples — excesso de sublimite) também usa CSOSN', () => {
+      expect(mapFiscalTaxGroup(2, { csosn: '102' }, 37)).toEqual({ csosn: '102' });
+    });
+
+    it('CRT 3 (Regime Normal) usa CST + ICMS, nunca CSOSN', () => {
+      const group = mapFiscalTaxGroup(3, { csosn: '102', cst: '00', icms_rate: 17 }, 37);
+      expect(group).toEqual({ cst: '00', mod_bc: '3', v_bc: 37, p_icms: 17, v_icms: 6.29 });
+      expect(group).not.toHaveProperty('csosn');
+    });
+
+    it('CRT 3 usa CST e alíquota do produto quando informados', () => {
+      expect(mapFiscalTaxGroup(3, { cst: '10', icms_rate: 12 }, 100))
+        .toEqual({ cst: '10', mod_bc: '3', v_bc: 100, p_icms: 12, v_icms: 12 });
+    });
+
+    it('CRT 3 com produto sem dados fiscais usa CST 00 + alíquota padrão SC 17%', () => {
+      expect(DEFAULT_ICMS_RATE).toBe(17);
+      expect(mapFiscalTaxGroup(3, {}, 100))
+        .toEqual({ cst: '00', mod_bc: '3', v_bc: 100, p_icms: 17, v_icms: 17 });
+    });
+  });
+
+  describe('emissão por CRT (payload enviado ao sidecar)', () => {
+    const realFetch = globalThis.fetch;
+    const baseSettings = {
+      environment: 2,
+      company_name: 'BAR CRT TESTE LTDA',
+      fantasy_name: 'BAR CRT',
+      cnpj: '12.345.678/0001-90',
+      ie: '123456789',
+      uf: 'SC',
+      ibge_code: 4204608,
+      city: 'Criciúma',
+      street: 'Rua Celestina Zilli Rovaris',
+      number: '311',
+      neighborhood: 'Centro',
+      zip_code: '88802-210',
+      csc: 'TOKEN_CSC_HOMOLOGACAO',
+      csc_id: '000001',
+      cert_pfx_base64: 'MII...MOCK_CERTIFICADO...',
+      cert_password: 'senha_secreta_a1',
+      serie: 1,
+    };
+
+    function stubSidecar(captured: any[]) {
+      globalThis.fetch = (async (input: any, init?: any) => {
+        const url = String(typeof input === 'string' ? input : input.url);
+        if (url.includes('/nfce/emitir')) {
+          captured.push(JSON.parse(String(init?.body || '{}')));
+          return new Response(JSON.stringify({
+            status: 'autorizada', codigo: '100', motivo: 'Autorizado o uso da NF-e',
+            chave: '35261204037752000188650010000000011000000001',
+            protocolo: '135260000000001', xml: '<procNFe/>', qrcode: 'https://example/qr',
+            ambiente: 2,
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return realFetch(input, init);
+      }) as typeof fetch;
+    }
+
+    function setupEmitEstablishment(crt: number) {
+      const eId = uuid();
+      const aId = uuid();
+      const pId = uuid();
+      const oId = uuid();
+      db.prepare('INSERT INTO establishments (id, name, slug) VALUES (?,?,?)').run(eId, `Bar CRT ${crt}`, `bar-crt-${crt}-${eId.slice(0, 8)}`);
+      db.prepare('INSERT INTO users (id, establishment_id, name, email, password_hash, role) VALUES (?,?,?,?,?,?)')
+        .run(aId, eId, 'Admin CRT', `admin-crt${crt}-${eId.slice(0, 8)}@fiscal.test`, bcrypt.hashSync('Senha123', 10), 'admin');
+      db.prepare(`INSERT INTO products (id, establishment_id, name, price, ncm, cfop, csosn, cst, icms_rate, origin, unit)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(pId, eId, 'Chopp Pilsen 500ml', 18.5, '22030000', '5102', '102', '00', 17, 0, 'UN');
+      db.prepare(`INSERT INTO orders (id, establishment_id, customer_name, items_json, total, payment_method, status)
+        VALUES (?,?,?,?,?,?,?)`).run(oId, eId, 'Cliente CRT', JSON.stringify([
+        { product_id: pId, name: 'Chopp Pilsen 500ml', quantity: 2, price: 18.5, total: 37 },
+      ]), 37, 'money', 'pending');
+      saveFiscalSettings(eId, { ...baseSettings, crt });
+      return { eId, oId, adminEmail: `admin-crt${crt}-${eId.slice(0, 8)}@fiscal.test` };
+    }
+
+    it('CRT 3 envia CST + ICMS ao sidecar (sem CSOSN)', async () => {
+      const { eId, oId, adminEmail } = setupEmitEstablishment(3);
+      const captured: any[] = [];
+      stubSidecar(captured);
+      try {
+        const adminToken = await login(adminEmail, 'Senha123');
+        const res = await req('POST', `/api/fiscal/emit-order/${oId}`, {}, adminToken);
+        expect(res.status).toBe(201);
+        const invoice = await res.json();
+        expect(invoice.status).toBe('autorizada');
+        expect(captured).toHaveLength(1);
+        expect(captured[0].empresa.crt).toBe(3);
+        const item = captured[0].nota.itens[0];
+        expect(item.cst).toBe('00');
+        expect(item.mod_bc).toBe('3');
+        expect(item.v_bc).toBe(37);
+        expect(item.p_icms).toBe(17);
+        expect(item.v_icms).toBe(6.29);
+        expect(item).not.toHaveProperty('csosn');
+        const saved = db.prepare('SELECT * FROM fiscal_invoices WHERE id = ?').get(invoice.id) as any;
+        expect(saved.status).toBe('autorizada');
+        expect(saved.establishment_id).toBe(eId);
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    });
+
+    it('CRT 1 envia CSOSN ao sidecar (sem CST) — Simples não quebra', async () => {
+      const { eId, oId, adminEmail } = setupEmitEstablishment(1);
+      const captured: any[] = [];
+      stubSidecar(captured);
+      try {
+        const adminToken = await login(adminEmail, 'Senha123');
+        const res = await req('POST', `/api/fiscal/emit-order/${oId}`, {}, adminToken);
+        expect(res.status).toBe(201);
+        const invoice = await res.json();
+        expect(invoice.status).toBe('autorizada');
+        expect(captured).toHaveLength(1);
+        expect(captured[0].empresa.crt).toBe(1);
+        const item = captured[0].nota.itens[0];
+        expect(item.csosn).toBe('102');
+        expect(item).not.toHaveProperty('cst');
+        expect(item).not.toHaveProperty('p_icms');
+        const saved = db.prepare('SELECT * FROM fiscal_invoices WHERE id = ?').get(invoice.id) as any;
+        expect(saved.establishment_id).toBe(eId);
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    });
   });
 
   it('formata chave de acesso e monta documento DANFE NFC-e com QR Code', () => {

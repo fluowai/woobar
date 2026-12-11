@@ -9,6 +9,7 @@ COPY composer.json ./
 RUN composer install --no-dev --no-interaction --optimize-autoloader --no-scripts
 COPY public ./public
 COPY src ./src
+COPY tools ./tools
 RUN composer dump-autoload --optimize --no-dev
 
 FROM php:8.3-cli-bookworm
@@ -19,6 +20,7 @@ WORKDIR /app
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=vendor /app/public ./public
 COPY --from=vendor /app/src ./src
+COPY --from=vendor /app/tools ./tools
 
 ENV FISCAL_STORAGE=/app/storage
 RUN mkdir -p /app/storage && chown -R www-data:www-data /app/storage

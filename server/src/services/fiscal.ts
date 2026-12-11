@@ -58,6 +58,52 @@ export interface FiscalInvoice {
   created_at?: string;
 }
 
+export interface FiscalTaxGroup {
+  csosn?: string;
+  cst?: string;
+  mod_bc?: string;
+  v_bc?: number;
+  p_icms?: number;
+  v_icms?: number;
+}
+
+/**
+ * Alíquota ICMS padrão para CRT 3 (Regime Normal) — 17% (SC).
+ * Confirmar com o contador por produto/UF; o produto pode sobrescrever
+ * via `icms_rate`.
+ */
+export const DEFAULT_ICMS_RATE = 17;
+
+/**
+ * Mapeia o grupo de imposto do item pelo CRT do estabelecimento.
+ *
+ * - CRT 1 (Simples Nacional) e 2 (Simples — excesso de sublimite): CSOSN
+ *   do produto (default '102').
+ * - CRT 3 (Regime Normal): CST do produto (default '00') + alíquota ICMS
+ *   (default 17% SC). CSOSN é inválido para CRT 3 — o lado PHP já escolhe
+ *   `tagICMS` (CST) quando `csosn` vem vazio.
+ */
+export function mapFiscalTaxGroup(
+  crt: number,
+  product: { csosn?: string | null; cst?: string | null; icms_rate?: number | null },
+  valorTotal: number
+): FiscalTaxGroup {
+  if (Number(crt) !== 3) {
+    const csosn = (product.csosn || '102').replace(/\D/g, '') || '102';
+    return { csosn };
+  }
+  const cst = (product.cst || '00').replace(/\D/g, '') || '00';
+  const pIcms = Number.isFinite(Number(product.icms_rate)) ? Number(product.icms_rate) : DEFAULT_ICMS_RATE;
+  const vBc = Math.round(Number(valorTotal || 0) * 100) / 100;
+  return {
+    cst,
+    mod_bc: '3',
+    v_bc: vBc,
+    p_icms: pIcms,
+    v_icms: Math.round(vBc * pIcms) / 100,
+  };
+}
+
 export function getFiscalSettings(establishmentId: string): FiscalSettings | null {
   const row = db.prepare('SELECT * FROM fiscal_settings WHERE establishment_id = ?').get(establishmentId) as any;
   if (!row) return null;
@@ -245,7 +291,8 @@ export async function emitNfceForOrder(
       valor_unitario: vUnit,
       valor_total: vTotal,
       origem: p?.origin ?? 0,
-      csosn: p?.csosn || '102',
+      // Grupo de imposto segue o CRT: CRT 1/2 -> CSOSN; CRT 3 -> CST + ICMS.
+      ...mapFiscalTaxGroup(settings.crt || 1, p || {}, vTotal),
     };
   });
 
@@ -362,7 +409,7 @@ export async function emitNfceForTableOrder(
   if (!tableOrder) throw new Error('Comanda de mesa não encontrada');
 
   const items = db.prepare(`
-    SELECT oi.*, p.ncm, p.cfop, p.csosn, p.origin, p.unit
+    SELECT oi.*, p.ncm, p.cfop, p.csosn, p.cst, p.icms_rate, p.origin, p.unit
     FROM table_order_items oi
     LEFT JOIN products p ON oi.product_id = p.id
     WHERE oi.table_order_id = ? AND oi.status != 'cancelled'
@@ -394,7 +441,8 @@ export async function emitNfceForTableOrder(
       valor_unitario: vUnit,
       valor_total: vTotal,
       origem: it.origin ?? 0,
-      csosn: it.csosn || '102',
+      // Grupo de imposto segue o CRT: CRT 1/2 -> CSOSN; CRT 3 -> CST + ICMS.
+      ...mapFiscalTaxGroup(settings.crt || 1, it, vTotal),
     };
   });
 
