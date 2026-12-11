@@ -51,7 +51,12 @@ export default function SaasMaster() {
   const [metrics, setMetrics] = useState<any>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Carregamento por conjunto de dados: a aba de Planos não espera por
+  // métricas/estabelecimentos (e vice-versa) e uma falha não apaga as outras.
+  const [loadingMetrics, setLoadingMetrics] = useState(true);
+  const [loadingTenants, setLoadingTenants] = useState(true);
+  const [loadingPlans, setLoadingPlans] = useState(true);
+  const loading = loadingMetrics || loadingTenants || loadingPlans;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<'tenants' | 'plans'>(
@@ -84,22 +89,22 @@ export default function SaasMaster() {
     extend_days: 0,
   });
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [m, t, p] = await Promise.all([
-        api.getSaasMetrics(),
-        api.getSaasTenants(),
-        api.getSaasPlans(),
-      ]);
-      setMetrics(m);
-      setTenants(t);
-      setPlans(p);
-    } catch (err: any) {
-      alert(err.message || 'Erro ao carregar dados do SaaS');
-    } finally {
-      setLoading(false);
-    }
+  const loadData = () => {
+    setLoadingMetrics(true);
+    setLoadingTenants(true);
+    setLoadingPlans(true);
+    api.getSaasMetrics()
+      .then(setMetrics)
+      .catch((err: any) => console.error('Falha ao carregar métricas SaaS:', err.message))
+      .finally(() => setLoadingMetrics(false));
+    api.getSaasTenants()
+      .then((t) => setTenants(Array.isArray(t) ? t : []))
+      .catch((err: any) => console.error('Falha ao carregar estabelecimentos:', err.message))
+      .finally(() => setLoadingTenants(false));
+    api.getSaasPlans()
+      .then((p) => setPlans(Array.isArray(p) ? p : []))
+      .catch((err: any) => console.error('Falha ao carregar planos:', err.message))
+      .finally(() => setLoadingPlans(false));
   };
 
   useEffect(() => {
@@ -193,16 +198,16 @@ export default function SaasMaster() {
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 p-8 rounded-3xl text-white shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-orange-500 to-orange-600 p-8 rounded-3xl text-white shadow-xl">
         <div>
           <div className="flex items-center gap-3 mb-2">
-            <span className="px-3 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold rounded-full uppercase tracking-wider flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-white/20 text-white border border-white/30 text-xs font-bold rounded-full uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" /> Painel Master SaaS
             </span>
-            <span className="text-xs text-stone-400">Woobar Multi-Tenant Core</span>
+            <span className="text-xs text-orange-100">Woobar Multi-Tenant Core</span>
           </div>
           <h1 className="text-3xl font-black tracking-tight">Gestão Global da Plataforma</h1>
-          <p className="text-sm text-stone-300 mt-1">
+          <p className="text-sm text-orange-100 mt-1">
             Controle de assinaturas, planos de venda, receita recorrente e clientes ativos.
           </p>
         </div>
@@ -210,14 +215,14 @@ export default function SaasMaster() {
         <div className="flex items-center gap-3">
           <button
             onClick={loadData}
-            className="p-3 bg-stone-800/80 hover:bg-stone-700 text-stone-200 rounded-2xl border border-stone-700 transition"
+            className="p-3 bg-white/20 hover:bg-white/30 text-white rounded-2xl border border-white/30 transition"
             title="Atualizar dados"
           >
             <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-stone-950 font-bold rounded-2xl shadow-lg shadow-orange-500/20 transition transform active:scale-95"
+            className="flex items-center gap-2 px-5 py-3 bg-white hover:bg-orange-50 text-orange-600 font-bold rounded-2xl shadow-lg transition transform active:scale-95"
           >
             <Plus className="w-5 h-5" /> Novo Estabelecimento
           </button>

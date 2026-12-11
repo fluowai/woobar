@@ -15,6 +15,16 @@ router.get('/', (req: Request, res: Response) => {
   res.json(tables);
 });
 
+router.post('/', roleGuard('admin', 'manager'), validate(schemas.createTable), (req: Request, res: Response) => {
+  const { name, seats, shape } = req.body;
+  const pos = db.prepare('SELECT COALESCE(MAX(x_position), -1) + 1 as next_x FROM tables WHERE establishment_id = ?').get(req.user!.establishment_id) as any;
+  const id = uuid();
+  db.prepare('INSERT INTO tables (id, establishment_id, name, seats, status, x_position, y_position, shape) VALUES (?,?,?,?,?,?,?,?)')
+    .run(id, req.user!.establishment_id, name, seats ?? 4, 'free', pos?.next_x ?? 0, 0, shape ?? 'square');
+  const table = db.prepare('SELECT * FROM tables WHERE id = ?').get(id);
+  res.status(201).json(table);
+});
+
 router.patch('/:id/status', (req: Request, res: Response) => {
   const { status } = req.body;
   if (!['free', 'occupied', 'reserved', 'dirty'].includes(status)) { res.status(400).json({ error: 'Status invalido' }); return; }

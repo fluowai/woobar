@@ -19,15 +19,20 @@ export default function QRMenu() {
   const [sentOrder, setSentOrder] = useState<{ id: string; total: number } | null>(null);
   const [sendError, setSendError] = useState('');
 
+  const [slug] = useState(() => new URLSearchParams(window.location.search).get('slug') || '');
+
   const load = async () => {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await publicApi.getKioskCatalog();
+      const data = await publicApi.getKioskCatalog(slug || undefined);
       setItems(Array.isArray(data?.products) ? data.products : []);
       if (data?.establishment?.name) setStoreName(data.establishment.name);
     } catch (e: any) {
-      setLoadError(e.message || 'Não foi possível carregar o cardápio');
+      const msg = e.message || 'Não foi possível carregar o cardápio';
+      setLoadError(/n[aã]o encontrado/i.test(msg)
+        ? 'Cardápio não configurado para este estabelecimento. Abra o link com o slug do bar (ex.: /cardapio?slug=meu-bar).'
+        : msg);
     } finally {
       setLoading(false);
     }
@@ -52,6 +57,7 @@ export default function QRMenu() {
     setSendError('');
     try {
       const res = await publicApi.createKioskOrder({
+        slug,
         items: cart.map(c => ({ product_id: c.id, quantity: c.qty })),
         payment_method: 'counter',
         customer_name: 'Cliente Cardápio',

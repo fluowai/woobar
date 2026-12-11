@@ -21,7 +21,6 @@ const Inventory = lazy(() => import('./pages/Inventory'));
 const Reports = lazy(() => import('./pages/Reports'));
 const CustomersCRM = lazy(() => import('./pages/CustomersCRM'));
 const Channels = lazy(() => import('./pages/Channels'));
-const WhatsAppPage = lazy(() => import('./pages/WhatsAppPage'));
 const WhatsAppConnections = lazy(() => import('./pages/WhatsAppConnections'));
 const QRMenu = lazy(() => import('./pages/QRMenu'));
 const MarketingGrowth = lazy(() => import('./pages/MarketingGrowth'));
@@ -122,8 +121,10 @@ export default function App() {
                 <Route path="customers" element={<RequireRole roles={R.sales}><CustomersCRM /></RequireRole>} />
                 <Route path="marketing" element={<RequireRole roles={R.manager}><MarketingGrowth /></RequireRole>} />
                 <Route path="channels" element={<RequireRole roles={R.manager}><Channels /></RequireRole>} />
-                <Route path="whatsapp" element={<RequireRole roles={R.sales}><WhatsAppPage /></RequireRole>} />
-                <Route path="whatsapp/conexoes" element={<RequireRole roles={R.manager}><WhatsAppConnections /></RequireRole>} />
+                {/* /whatsapp era um alias duplicado de /whatsapp/conexoes (mesmo conteúdo).
+                    Redireciona para a entrada única; o acesso (R.sales) é o mesmo de antes. */}
+                <Route path="whatsapp" element={<Navigate to="/whatsapp/conexoes" replace />} />
+                <Route path="whatsapp/conexoes" element={<RequireRole roles={R.sales}><WhatsAppConnections /></RequireRole>} />
                 <Route path="settings/printing" element={<RequireRole roles={R.manager}><PrintingSettings /></RequireRole>} />
                 <Route path="fiscal" element={<RequireRole roles={R.manager}><FiscalPage /></RequireRole>} />
                 <Route path="*" element={<Navigate to="/" replace />} />

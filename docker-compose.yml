@@ -16,7 +16,7 @@
 
 services:
   woobar:
-    image: ghcr.io/fluowai/woobar:main
+    image: ghcr.io/wootechsc/woobar:main
     container_name: woobar
     restart: unless-stopped
     expose:
@@ -73,7 +73,7 @@ services:
       - woo-network
 
   fiscal:
-    image: ghcr.io/fluowai/woobar-fiscal:main
+    image: ghcr.io/wootechsc/woobar-fiscal:main
     container_name: woobar-fiscal
     restart: unless-stopped
     environment:

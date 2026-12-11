@@ -63,14 +63,14 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <div className="flex justify-between items-end">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold text-stone-900 mb-2">Dashboard</h1>
           <p className="text-stone-500">Bem-vindo ao Woobar Management System.</p>
         </div>
-        <div className="text-right">
+        <div className="text-right min-w-0 shrink-0">
           <p className="text-sm text-stone-400 font-medium uppercase tracking-wider">Hoje</p>
-          <p className="text-xl font-bold text-stone-900 font-display">{today}</p>
+          <p className="text-lg md:text-xl font-bold text-stone-900 font-display leading-tight">{today}</p>
         </div>
       </div>
 

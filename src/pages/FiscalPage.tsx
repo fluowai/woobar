@@ -28,9 +28,9 @@ export default function FiscalPage() {
     cnpj: '',
     ie: '',
     crt: 1,
-    uf: 'SP',
-    ibge_code: 3550308,
-    city: 'São Paulo',
+    uf: '',
+    ibge_code: '',
+    city: '',
     street: '',
     number: '',
     complement: '',
@@ -50,6 +50,7 @@ export default function FiscalPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [sefazStatus, setSefazStatus] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [testingSefaz, setTestingSefaz] = useState(false);
   const [cancelModal, setCancelModal] = useState<any>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -90,7 +91,7 @@ export default function FiscalPage() {
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setSaving(true);
     try {
       const payload = {
         ...settings,
@@ -106,7 +107,7 @@ export default function FiscalPage() {
     } catch (e: any) {
       toast.error(e.message || 'Erro ao salvar configurações fiscais');
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -223,7 +224,7 @@ export default function FiscalPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-stone-900">Status SEFAZ ({settings.uf || 'SP'})</span>
+              <span className="font-bold text-sm text-stone-900">Status SEFAZ ({settings.uf || '—'})</span>
               <span
                 className={cn(
                   'text-xs px-2.5 py-0.5 rounded-full font-bold',
@@ -268,7 +269,7 @@ export default function FiscalPage() {
                     required
                     value={settings.company_name || ''}
                     onChange={(e) => setSettings({ ...settings, company_name: e.target.value })}
-                    placeholder="BAR E RESTAURANTE EXEMPLO LTDA"
+                    placeholder="Razão social do estabelecimento"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -278,7 +279,7 @@ export default function FiscalPage() {
                   <input
                     value={settings.fantasy_name || ''}
                     onChange={(e) => setSettings({ ...settings, fantasy_name: e.target.value })}
-                    placeholder="WOOBAR"
+                    placeholder="Nome fantasia"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -289,7 +290,7 @@ export default function FiscalPage() {
                     required
                     value={settings.cnpj || ''}
                     onChange={(e) => setSettings({ ...settings, cnpj: e.target.value })}
-                    placeholder="00.000.000/0001-00"
+                    placeholder="Somente números, 14 dígitos"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -300,7 +301,7 @@ export default function FiscalPage() {
                     required
                     value={settings.ie || ''}
                     onChange={(e) => setSettings({ ...settings, ie: e.target.value })}
-                    placeholder="123456789"
+                    placeholder="Somente números"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -323,9 +324,9 @@ export default function FiscalPage() {
                   <input
                     required
                     maxLength={2}
-                    value={settings.uf || 'SP'}
+                    value={settings.uf || ''}
                     onChange={(e) => setSettings({ ...settings, uf: e.target.value.toUpperCase() })}
-                    placeholder="SP"
+                    placeholder="UF"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm uppercase"
                   />
                 </label>
@@ -335,9 +336,9 @@ export default function FiscalPage() {
                   <input
                     required
                     type="number"
-                    value={settings.ibge_code || 3550308}
+                    value={settings.ibge_code || ''}
                     onChange={(e) => setSettings({ ...settings, ibge_code: Number(e.target.value) })}
-                    placeholder="3550308"
+                    placeholder="Código IBGE do município"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -348,7 +349,7 @@ export default function FiscalPage() {
                     required
                     value={settings.city || ''}
                     onChange={(e) => setSettings({ ...settings, city: e.target.value })}
-                    placeholder="São Paulo"
+                    placeholder="Cidade"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -359,7 +360,7 @@ export default function FiscalPage() {
                     required
                     value={settings.street || ''}
                     onChange={(e) => setSettings({ ...settings, street: e.target.value })}
-                    placeholder="Avenida Paulista"
+                    placeholder="Rua, avenida..."
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -370,7 +371,7 @@ export default function FiscalPage() {
                     required
                     value={settings.number || ''}
                     onChange={(e) => setSettings({ ...settings, number: e.target.value })}
-                    placeholder="1000"
+                    placeholder="Número"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -381,7 +382,7 @@ export default function FiscalPage() {
                     required
                     value={settings.neighborhood || ''}
                     onChange={(e) => setSettings({ ...settings, neighborhood: e.target.value })}
-                    placeholder="Bela Vista"
+                    placeholder="Bairro"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -392,7 +393,7 @@ export default function FiscalPage() {
                     required
                     value={settings.zip_code || ''}
                     onChange={(e) => setSettings({ ...settings, zip_code: e.target.value })}
-                    placeholder="01310-100"
+                    placeholder="00000-000"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -402,7 +403,7 @@ export default function FiscalPage() {
                   <input
                     value={settings.phone || ''}
                     onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
-                    placeholder="1199999999"
+                    placeholder="(00) 00000-0000"
                     className="w-full px-3 py-2 border rounded-xl outline-none focus:border-orange-500 text-sm"
                   />
                 </label>
@@ -519,10 +520,10 @@ export default function FiscalPage() {
           <div className="flex justify-end gap-3">
             <button
               type="submit"
-              disabled={loading}
+              disabled={saving || loading}
               className="px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold shadow-sm transition-colors disabled:opacity-50"
             >
-              {loading ? 'Salvando...' : 'Salvar Configurações Fiscais'}
+              {saving ? 'Salvando...' : 'Salvar Configurações Fiscais'}
             </button>
           </div>
         </form>

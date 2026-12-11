@@ -112,8 +112,7 @@ export default function MainLayout() {
       title: 'CANAL DE VENDAS',
       items: [
         { path: '/channels', label: 'Marketplace Canais', icon: Globe, roles: ['admin', 'manager'] },
-        { path: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, roles: ['admin', 'manager', 'waiter', 'attendant'] },
-        { path: '/whatsapp/conexoes', label: 'Conexões WhatsApp', icon: MessageCircle, roles: ['admin', 'manager'] },
+        { path: '/whatsapp/conexoes', label: 'WhatsApp', icon: MessageCircle, roles: ['admin', 'manager', 'waiter', 'attendant'] },
       ]
     },
     {

@@ -3,6 +3,13 @@ import QRCode from 'qrcode';
 import db from '../../db/schema.js';
 import { logger } from '../../lib/logger.js';
 
+// Tempo máximo de espera pela API do Mercado Pago. Sem timeout, um
+// gateway lento/travado deixa a requisição pendente para sempre (em testes,
+// estoura o timeout do Vitest; em produção, trava a criação do PIX).
+// O AbortError cai no catch existente: fallback simulador fora de produção
+// e `{ handled: false }` no webhook (o Mercado Pago retenta depois).
+export const MERCADO_PAGO_TIMEOUT_MS = 10_000;
+
 export interface PaymentSettings {
   establishment_id: string;
   provider: 'mercadopago' | 'mock';
@@ -143,6 +150,7 @@ export async function createPixCharge(options: CreatePixOptions): Promise<Paymen
       const appUrl = process.env.APP_URL || 'https://woobar.app';
       const mpResponse = await fetch('https://api.mercadopago.com/v1/payments', {
         method: 'POST',
+        signal: AbortSignal.timeout(MERCADO_PAGO_TIMEOUT_MS),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${settings.access_token}`,
@@ -324,6 +332,7 @@ export async function handleMercadoPagoWebhook(query: any, body: any): Promise<{
   // Consulta API Mercado Pago para validar status oficial
   try {
     const res = await fetch(`https://api.mercadopago.com/v1/payments/${externalId}`, {
+      signal: AbortSignal.timeout(MERCADO_PAGO_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${settings.access_token}`,
       },

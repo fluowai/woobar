@@ -4,14 +4,20 @@ import db from '../db/schema.js';
 
 const router = Router();
 
+/**
+ * Resolve o estabelecimento do totem/cardápio pelo slug informado.
+ * Sem fallback: se o slug não existir (ou não houver estabelecimento),
+ * devolve null e a rota responde 404/400. Cair para "o primeiro bar ativo"
+ * exporia o cardápio e os pedidos de outro estabelecimento (G15).
+ */
 function establishment(slug?: string) {
-  return db.prepare('SELECT id, name, slug FROM establishments WHERE slug = ? AND active = 1').get(slug || 'woobar') as any
-    || db.prepare('SELECT id, name, slug FROM establishments WHERE active = 1 ORDER BY created_at LIMIT 1').get() as any;
+  if (!slug) return null;
+  return db.prepare('SELECT id, name, slug FROM establishments WHERE slug = ? AND active = 1').get(slug) as any;
 }
 
 router.get('/catalog', (req: Request, res: Response) => {
-  const est = establishment(String(req.query.slug || 'woobar'));
-  if (!est) { res.status(404).json({ error: 'Estabelecimento nao encontrado' }); return; }
+  const est = establishment(req.query.slug as string);
+  if (!est) { res.status(404).json({ error: 'Estabelecimento nao encontrado. Configure o totem com o slug do estabelecimento.' }); return; }
   const products = db.prepare(`SELECT p.id, p.name, p.description, p.price, p.image, c.name category
     FROM products p LEFT JOIN categories c ON c.id = p.category_id
     WHERE p.establishment_id = ? AND p.active = 1 ORDER BY c.sort_order, p.name`).all(est.id);
@@ -21,7 +27,7 @@ router.get('/catalog', (req: Request, res: Response) => {
 router.post('/orders', (req: Request, res: Response) => {
   const est = establishment(req.body.slug);
   const items = Array.isArray(req.body.items) ? req.body.items : [];
-  if (!est || !items.length) { res.status(400).json({ error: 'Pedido sem itens ou estabelecimento invalido' }); return; }
+  if (!est || !items.length) { res.status(400).json({ error: 'Pedido sem itens ou estabelecimento invalido. Informe o slug do estabelecimento.' }); return; }
   const ids = items.map((i: any) => String(i.product_id));
   const placeholders = ids.map(() => '?').join(',');
   const products = db.prepare(`SELECT id, name, price FROM products WHERE establishment_id = ? AND active = 1 AND id IN (${placeholders})`).all(est.id, ...ids) as any[];
