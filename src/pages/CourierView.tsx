@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { MapPin, Phone, CheckCircle, Navigation, Loader2, Package } from 'lucide-react';
 import { motion } from 'motion/react';
 import { api } from '../lib/api';
+import { formatBRL } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../components/Toast';
 
@@ -152,7 +153,7 @@ export default function CourierView() {
             <div className="flex items-center justify-between p-3 bg-stone-50 rounded-xl mb-4">
               <span className="text-xs font-bold text-stone-400 uppercase">Cobrar na entrega</span>
               <div className="text-right">
-                <p className="font-bold text-stone-900">R$ {order.total.toFixed(2)}</p>
+                <p className="font-bold text-stone-900">{formatBRL(order.total)}</p>
                 <p className="text-xs text-stone-500">{order.payment}</p>
               </div>
             </div>

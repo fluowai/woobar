@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Package, AlertTriangle, Plus, Search, TrendingDown, TrendingUp, ChefHat } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 
 export default function Inventory() {
@@ -82,7 +82,7 @@ export default function Inventory() {
                     </span>
                   </td>
                   <td className="px-6 py-4 text-right text-stone-500 font-mono">{item.min_stock}</td>
-                  <td className="px-6 py-4 text-right font-mono text-stone-700">R$ {Number(item.cost_price).toFixed(2)}</td>
+                  <td className="px-6 py-4 text-right font-mono text-stone-700">{formatBRL(Number(item.cost_price))}</td>
                   <td className="px-6 py-4 text-right">
                     <button onClick={() => setMovementModal(item.id)} className="px-3 py-1 bg-stone-100 hover:bg-stone-200 rounded-lg text-xs font-bold transition-colors">
                       Movimentar

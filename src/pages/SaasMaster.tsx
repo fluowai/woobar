@@ -6,6 +6,7 @@ import {
   TrendingUp, RefreshCw, KeyRound, Clock, Edit2, Layers, Sparkles
 } from 'lucide-react';
 import { api, setToken } from '../lib/api';
+import { formatBRL } from '../lib/utils';
 
 interface Tenant {
   id: string;
@@ -409,7 +410,7 @@ export default function SaasMaster() {
                           {t.plan_name || 'Enterprise'}
                         </span>
                         <div className="text-[11px] text-stone-400 mt-0.5">
-                          R$ {(t.price_monthly || 0).toFixed(2)}/mês
+                          {formatBRL((t.price_monthly || 0))}/mês
                         </div>
                       </td>
 
@@ -515,7 +516,7 @@ export default function SaasMaster() {
                     <span className="text-xs font-semibold text-stone-500">/mês</span>
                   </div>
                   <div className="text-xs text-emerald-600 font-bold mt-1">
-                    ou R$ {p.price_yearly.toFixed(0)} anual (2 meses grátis)
+                    ou {formatBRL(p.price_yearly)} anual (2 meses grátis)
                   </div>
                 </div>
 

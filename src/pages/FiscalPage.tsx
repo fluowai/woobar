@@ -14,7 +14,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { useToast } from '../components/Toast';
 
 export default function FiscalPage() {
@@ -577,7 +577,7 @@ export default function FiscalPage() {
                         )}
                       </td>
                       <td className="py-3 px-4 font-bold text-stone-900">
-                        R$ {Number(inv.total).toFixed(2)}
+                        {formatBRL(Number(inv.total))}
                       </td>
                       <td className="py-3 px-4">
                         <span

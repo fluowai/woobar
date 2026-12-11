@@ -17,7 +17,7 @@ import {
   Printer
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import DeliveryMap from '../components/DeliveryMap';
 import GoogleDeliveryMap from '../components/GoogleDeliveryMap';
 import OrderChat from '../components/OrderChat';
@@ -226,7 +226,7 @@ const OrderCard: React.FC<OrderCardProps> = ({
             </div>
             <div className="flex justify-between items-center text-sm font-bold text-stone-900 mb-4">
               <span>Total</span>
-              <span>R$ {order.total.toFixed(2)}</span>
+              <span>{formatBRL(order.total)}</span>
             </div>
 
             {order.location && (

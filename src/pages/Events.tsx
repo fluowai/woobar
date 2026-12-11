@@ -1,56 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, MapPin, Clock, Users, Ticket, Check, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, formatEventDate } from '../lib/utils';
+import { cn, formatEventDate, formatBRL } from '../lib/utils';
 import { api } from '../lib/api';
 
-const EVENTS = [
-  {
-    id: 1,
-    title: 'Samba de Domingo',
-    date: '2023-11-12',
-    time: '16:00',
-    location: 'Palco Principal',
-    image: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
-    tickets: [
-      { id: 'gen', name: 'Pista', price: 30.00, available: 120 },
-      { id: 'vip', name: 'Área VIP', price: 80.00, available: 45 },
-    ]
-  },
-  {
-    id: 2,
-    title: 'Noite de Jazz',
-    date: '2023-11-15',
-    time: '20:00',
-    location: 'Lounge Bar',
-    image: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&w=800&q=80',
-    tickets: [
-      { id: 'gen', name: 'Entrada', price: 50.00, available: 80 },
-      { id: 'table', name: 'Mesa (4 lugares)', price: 250.00, available: 10 },
-    ]
-  },
-  {
-    id: 3,
-    title: 'Rock Classics',
-    date: '2023-11-18',
-    time: '21:00',
-    location: 'Palco Principal',
-    image: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?auto=format&fit=crop&w=800&q=80',
-    tickets: [
-      { id: 'gen', name: 'Pista', price: 40.00, available: 200 },
-      { id: 'vip', name: 'Camarote', price: 100.00, available: 30 },
-    ]
-  }
-];
+// Sem mock: os eventos vêm da API (GET /events). Quando o estabelecimento
+// ainda não tem eventos cadastrados, a tela mostra o estado vazio abaixo —
+// nunca uma lista inventada de eventos passados.
 
 export default function Events() {
-  const [events, setEvents] = useState<any[]>(EVENTS);
+  const [events, setEvents] = useState<any[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
   const [ticketSelection, setTicketSelection] = useState<{ [key: string]: number }>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  useEffect(() => { api.getEvents().then((result:any[]) => { if (result.length) setEvents(result); }).catch(()=>{}); }, []);
+  useEffect(() => { api.getEvents().then((result:any[]) => { if (Array.isArray(result)) setEvents(result); }).catch(()=>{}); }, []);
 
   const handleTicketChange = (ticketId: string, delta: number) => {
     setTicketSelection(prev => ({
@@ -69,9 +34,9 @@ export default function Events() {
     try {
       const selected = selectedEvent.tickets.filter((ticket:any) => (ticketSelection[ticket.id] || 0) > 0);
       const results = await Promise.all(selected.map((ticket:any) => api.sellTickets({ event_id: selectedEvent.id, ticket_type_id: ticket.id, quantity: ticketSelection[ticket.id], total: ticket.price * ticketSelection[ticket.id], buyer_name: '' })));
-      setMessage(`${results.length} ingresso(s) gerado(s) e enviado(s) para impressao.`);
+      setMessage(`${results.length} ingresso(s) gerado(s) e enviado(s) para impressão.`);
       setTicketSelection({});
-      const refreshed = await api.getEvents(); setEvents(refreshed); setSelectedEvent(null);
+      const refreshed = await api.getEvents(); if (Array.isArray(refreshed)) setEvents(refreshed); setSelectedEvent(null);
     } catch(e:any) { setMessage(e.message || 'Falha ao vender ingressos.'); }
     finally { setBusy(false); }
   };
@@ -83,6 +48,13 @@ export default function Events() {
         <h2 className="text-2xl font-bold font-display text-stone-900 mb-6">Próximos Eventos</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {message && <div className="md:col-span-2 xl:col-span-3 bg-blue-50 text-blue-700 border border-blue-100 rounded-xl p-3">{message}</div>}
+          {!events.length && (
+            <div className="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-stone-100 p-8 text-center text-stone-500">
+              <Ticket className="w-8 h-8 mx-auto mb-3 text-stone-300" />
+              <p className="font-bold text-stone-900">Nenhum evento cadastrado</p>
+              <p className="text-sm mt-1">Quando houver um próximo evento, ele aparece aqui com a venda de ingressos.</p>
+            </div>
+          )}
           {events.map((event) => (
             <motion.div
               key={event.id}
@@ -151,7 +123,7 @@ export default function Events() {
                 <div key={ticket.id} className="flex justify-between items-center p-4 bg-stone-50 rounded-xl border border-stone-100">
                   <div>
                     <p className="font-bold text-stone-900">{ticket.name}</p>
-                    <p className="text-sm text-stone-500">R$ {ticket.price.toFixed(2)}</p>
+                    <p className="text-sm text-stone-500">{formatBRL(ticket.price)}</p>
                     <p className="text-xs text-orange-600 mt-1">{ticket.available} disponíveis</p>
                   </div>
                   <div className="flex items-center gap-3 bg-white rounded-lg border border-stone-200 p-1">
@@ -176,7 +148,7 @@ export default function Events() {
             <div className="p-6 border-t border-stone-100 bg-stone-50 rounded-b-2xl">
               <div className="flex justify-between items-end mb-6">
                 <span className="text-stone-500 font-medium">Total</span>
-                <span className="text-3xl font-bold font-display text-stone-900">R$ {total.toFixed(2)}</span>
+                <span className="text-3xl font-bold font-display text-stone-900">{formatBRL(total)}</span>
               </div>
               <button
                 onClick={handlePurchase}

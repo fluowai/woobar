@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Beer, Wine, GlassWater, Coffee, Trash2, Printer, CreditCard, Banknote, QrCode, Loader2, ShoppingBag } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 
 type QuickItem = { id: string; name: string; price: number; icon: any; color: string };
@@ -115,7 +115,7 @@ export default function BarTokens() {
               <item.icon className="w-8 h-8" />
               <div className="text-center">
                 <span className="block font-bold text-lg">{item.name}</span>
-                <span className="block text-sm opacity-80 font-mono">R$ {item.price.toFixed(2)}</span>
+                <span className="block text-sm opacity-80 font-mono">{formatBRL(item.price)}</span>
               </div>
             </motion.button>
           ))}
@@ -149,7 +149,7 @@ export default function BarTokens() {
                 >
                   <div>
                     <p className="font-medium text-stone-900">{item.quantity}x {item.name}</p>
-                    <p className="text-sm text-stone-500">R$ {(item.price * item.quantity).toFixed(2)}</p>
+                    <p className="text-sm text-stone-500">{formatBRL((item.price * item.quantity))}</p>
                   </div>
                   <button 
                     onClick={() => removeFromCart(item.id)}
@@ -192,7 +192,7 @@ export default function BarTokens() {
 
           <div className="flex justify-between items-end pt-2 border-t border-stone-200">
             <span className="text-stone-500 font-medium">Total a Pagar</span>
-            <span className="text-3xl font-bold font-display text-stone-900">R$ {total.toFixed(2)}</span>
+            <span className="text-3xl font-bold font-display text-stone-900">{formatBRL(total)}</span>
           </div>
 
           {message && <p className="text-sm bg-blue-50 text-blue-700 border border-blue-100 rounded-xl p-3">{message}</p>}

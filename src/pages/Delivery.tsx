@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Search, Plus, Minus, Trash2, ShoppingBag, Loader2, CheckCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 
 type MenuItem = { id: string; name: string; description: string | null; price: number; image: string | null; category_name: string | null };
@@ -176,7 +176,7 @@ export default function Delivery() {
                   <div className="p-4 flex-1 flex flex-col">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-bold text-stone-900">{item.name}</h3>
-                      <span className="font-mono font-medium text-orange-600">R$ {Number(item.price).toFixed(2)}</span>
+                      <span className="font-mono font-medium text-orange-600">{formatBRL(Number(item.price))}</span>
                     </div>
                     <p className="text-sm text-stone-500 line-clamp-2 mb-4 flex-1">{item.description}</p>
                   </div>
@@ -230,7 +230,7 @@ export default function Delivery() {
                       : <div className="w-16 h-16 rounded-lg bg-orange-50 flex items-center justify-center text-orange-300"><ShoppingBag className="w-5 h-5" /></div>}
                     <div className="flex-1 min-w-0">
                       <h4 className="font-medium text-stone-900 truncate">{item.name}</h4>
-                      <p className="text-sm text-stone-500 mb-2">R$ {Number(item.price).toFixed(2)}</p>
+                      <p className="text-sm text-stone-500 mb-2">{formatBRL(Number(item.price))}</p>
                       <div className="flex items-center gap-3">
                         <button
                           onClick={() => updateQuantity(cartItem.id, -1)}
@@ -263,7 +263,7 @@ export default function Delivery() {
         <div className="p-6 border-t border-stone-100 bg-stone-50">
           <div className="flex justify-between items-center mb-4">
             <span className="text-stone-500">Total</span>
-            <span className="text-2xl font-bold font-display text-stone-900">R$ {cartTotal.toFixed(2)}</span>
+            <span className="text-2xl font-bold font-display text-stone-900">{formatBRL(cartTotal)}</span>
           </div>
           <button
             disabled={cart.length === 0}
@@ -308,7 +308,7 @@ export default function Delivery() {
               </select>
             </div>
 
-            <p className="text-sm text-stone-500">Itens: <strong className="text-stone-900">R$ {cartTotal.toFixed(2)}</strong></p>
+            <p className="text-sm text-stone-500">Itens: <strong className="text-stone-900">{formatBRL(cartTotal)}</strong></p>
 
             <div className="flex gap-3 pt-1">
               <button type="button" onClick={() => setCheckout(false)}

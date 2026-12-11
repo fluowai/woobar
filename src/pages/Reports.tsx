@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { BarChart3, TrendingUp, DollarSign, Receipt, ArrowUpDown, Calendar } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 
 export default function Reports() {
@@ -53,10 +53,10 @@ export default function Reports() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard title="Vendas Hoje" value={loading ? '...' : `R$ ${Number(dash?.sales_today ?? 0).toFixed(2)}`} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
+        <MetricCard title="Vendas Hoje" value={loading ? '...' : `${formatBRL(Number(dash?.sales_today ?? 0))}`} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
         <MetricCard title="Pedidos" value={loading ? '...' : (dash?.orders_today ?? 0)} icon={Receipt} color="bg-blue-100 text-blue-600" />
         <MetricCard title="Fichas Vendidas" value={loading ? '...' : (dash?.tokens_today ?? 0)} icon={BarChart3} color="bg-purple-100 text-purple-600" />
-        <MetricCard title="Couvert Hoje" value={loading ? '...' : `R$ ${Number(dash?.cover_today ?? 0).toFixed(2)}`} icon={TrendingUp} color="bg-orange-100 text-orange-600" />
+        <MetricCard title="Couvert Hoje" value={loading ? '...' : `${formatBRL(Number(dash?.cover_today ?? 0))}`} icon={TrendingUp} color="bg-orange-100 text-orange-600" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -67,22 +67,22 @@ export default function Reports() {
               DRE — Demonstrativo de Resultados
             </h3>
             <div className="space-y-3">
-              <Row label="Receita Bruta (Pedidos)" value={`R$ ${Number(dre.revenue.gross).toFixed(2)}`} />
-              <Row label="Couvert Artístico" value={`R$ ${Number(dre.revenue.cover).toFixed(2)}`} />
-              <Row label="Bar / Fichas" value={`R$ ${Number(dre.revenue.bar).toFixed(2)}`} />
-              <Row label="Ingressos" value={`R$ ${Number(dre.revenue.tickets).toFixed(2)}`} />
+              <Row label="Receita Bruta (Pedidos)" value={`${formatBRL(Number(dre.revenue.gross))}`} />
+              <Row label="Couvert Artístico" value={`${formatBRL(Number(dre.revenue.cover))}`} />
+              <Row label="Bar / Fichas" value={`${formatBRL(Number(dre.revenue.bar))}`} />
+              <Row label="Ingressos" value={`${formatBRL(Number(dre.revenue.tickets))}`} />
               <div className="border-t border-stone-200 pt-2 font-bold text-lg flex justify-between">
                 <span>Receita Total</span>
-                <span className="text-emerald-600">R$ {Number(dre.revenue.total).toFixed(2)}</span>
+                <span className="text-emerald-600">{formatBRL(Number(dre.revenue.total))}</span>
               </div>
               <div className="border-t border-stone-200 pt-2 text-red-600">
-                <Row label="Custo Insumos" value={`R$ ${Number(dre.costs.inventory).toFixed(2)}`} />
-                <Row label="Tributos (estimado)" value={`R$ ${Number(dre.costs.estimated_taxes).toFixed(2)}`} />
+                <Row label="Custo Insumos" value={`${formatBRL(Number(dre.costs.inventory))}`} />
+                <Row label="Tributos (estimado)" value={`${formatBRL(Number(dre.costs.estimated_taxes))}`} />
               </div>
               <div className="border-t-2 border-stone-900 pt-2 font-bold text-xl flex justify-between">
                 <span>Resultado Líquido</span>
                 <span className={dre.net >= 0 ? "text-emerald-600" : "text-red-600"}>
-                  R$ {Number(dre.net).toFixed(2)}
+                  {formatBRL(Number(dre.net))}
                 </span>
               </div>
             </div>
@@ -104,7 +104,7 @@ export default function Reports() {
                   </div>
                   <div className="text-right">
                     <span className="font-bold text-stone-900">{p.sold}x</span>
-                    <span className="text-xs text-stone-500 ml-2">R$ {Number(p.revenue).toFixed(2)}</span>
+                    <span className="text-xs text-stone-500 ml-2">{formatBRL(Number(p.revenue))}</span>
                   </div>
                 </div>
               ))

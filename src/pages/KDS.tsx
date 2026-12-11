@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Clock, ChefHat, CheckCircle, AlertCircle, Timer } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatBRL} from '../lib/utils';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 
@@ -112,7 +112,7 @@ export default function KDS() {
             const items = (() => { try { return JSON.parse(order.items_json || '[]'); } catch { return []; } })();
             return <motion.div key={order.id} layout className="bg-stone-900 rounded-2xl border-2 border-orange-500/60 shadow-sm overflow-hidden">
               <div className="bg-orange-500 text-white px-5 py-4 flex justify-between items-center"><div><p className="text-xs font-bold text-orange-100">TOTEM</p><h3 className="font-bold text-lg">Pedido #{order.id.slice(0,6).toUpperCase()}</h3><p className="text-xs text-orange-100">{order.customer_name}</p></div><span className="font-bold uppercase text-xs bg-white/20 px-3 py-1 rounded-full">{order.status === 'pending' ? 'Novo' : order.status === 'preparing' ? 'Preparando' : 'Pronto'}</span></div>
-              <div className="p-4 space-y-3">{items.map((item:any, index:number)=><div key={index} className="p-3 rounded-xl bg-stone-800 flex justify-between"><strong>{item.quantity}x {item.name}</strong><span>R$ {(item.quantity*item.price).toFixed(2)}</span></div>)}<div className="font-bold flex justify-between border-t pt-3"><span>Total</span><span>R$ {Number(order.total).toFixed(2)}</span></div>{order.status==='pending'&&<button onClick={()=>updateKioskStatus(order.id,'preparing')} className="w-full py-3 bg-amber-500 text-white rounded-xl font-bold">Iniciar preparo</button>}{order.status==='preparing'&&<button onClick={()=>updateKioskStatus(order.id,'ready')} className="w-full py-3 bg-emerald-500 text-white rounded-xl font-bold">Marcar como pronto</button>}{order.status==='ready'&&<button onClick={()=>updateKioskStatus(order.id,'delivered')} className="w-full py-3 bg-white text-stone-900 rounded-xl font-bold">Pedido retirado</button>}</div>
+              <div className="p-4 space-y-3">{items.map((item:any, index:number)=><div key={index} className="p-3 rounded-xl bg-stone-800 flex justify-between"><strong>{item.quantity}x {item.name}</strong><span>{formatBRL((item.quantity*item.price))}</span></div>)}<div className="font-bold flex justify-between border-t pt-3"><span>Total</span><span>{formatBRL(Number(order.total))}</span></div>{order.status==='pending'&&<button onClick={()=>updateKioskStatus(order.id,'preparing')} className="w-full py-3 bg-amber-500 text-white rounded-xl font-bold">Iniciar preparo</button>}{order.status==='preparing'&&<button onClick={()=>updateKioskStatus(order.id,'ready')} className="w-full py-3 bg-emerald-500 text-white rounded-xl font-bold">Marcar como pronto</button>}{order.status==='ready'&&<button onClick={()=>updateKioskStatus(order.id,'delivered')} className="w-full py-3 bg-white text-stone-900 rounded-xl font-bold">Pedido retirado</button>}</div>
             </motion.div>;
           })}
           {filteredOrders.map(order => (
