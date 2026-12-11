@@ -649,6 +649,7 @@ export function initDatabase() {
   if (whatsappConnectionColumns.length && !whatsappConnectionColumns.some(c => c.name === 'webhook_secret')) db.exec("ALTER TABLE whatsapp_connections ADD COLUMN webhook_secret TEXT");
 
   migrateConstraints();
+  migrateFiscalSettingsDefaults();
   migrateTenantSettings();
 }
 
@@ -778,6 +779,29 @@ function migrateConstraints() {
 
     rebuildTable(table, newSql);
   }
+}
+
+/**
+ * Remove os defaults de exemplo fiscal (SP / 3550308 / São Paulo) da tabela
+ * fiscal_settings criada antes do fix #8 da PR #1. O DDL novo já nasce sem
+ * eles, mas bancos existentes guardam o DEFAULT no CREATE TABLE original —
+ * e qualquer INSERT sem UF/cidade/IBGE gravaria SP/São Paulo/3550308.
+ * Só altera defaults: nenhuma linha de dado é tocada (a cópia via
+ * rebuildTable preserva os valores existentes como estão).
+ */
+function migrateFiscalSettingsDefaults() {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'fiscal_settings'").get() as
+    | { sql: string }
+    | undefined;
+  if (!row?.sql) return;
+
+  const newSql = row.sql
+    .replace(/uf TEXT DEFAULT 'SP'/i, 'uf TEXT')
+    .replace(/ibge_code INTEGER DEFAULT 3550308/i, 'ibge_code INTEGER')
+    .replace(/city TEXT DEFAULT 'São Paulo'/i, 'city TEXT');
+  if (newSql === row.sql) return;
+
+  rebuildTable('fiscal_settings', newSql);
 }
 
 function rebuildTable(table: string, newSql: string) {
