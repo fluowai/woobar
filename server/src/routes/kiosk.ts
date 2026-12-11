@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { v4 as uuid } from 'uuid';
 import db from '../db/schema.js';
+import { authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -14,6 +15,21 @@ function establishment(slug?: string) {
   if (!slug) return null;
   return db.prepare('SELECT id, name, slug FROM establishments WHERE slug = ? AND active = 1').get(slug) as any;
 }
+
+/**
+ * Estabelecimentos do usuário logado, para o totem sem slug saber para
+ * onde ir. Sem vazamento entre tenants (G15): superadmin vê todos os
+ * ativos; qualquer outro papel vê só o próprio estabelecimento.
+ * Anônimo recebe 401 (o front mostra o botão de login).
+ */
+router.get('/establishments', authMiddleware, (req: Request, res: Response) => {
+  if (req.user!.role === 'superadmin') {
+    res.json(db.prepare('SELECT id, name, slug FROM establishments WHERE active = 1 ORDER BY name').all());
+    return;
+  }
+  if (!req.user!.establishment_id) { res.json([]); return; }
+  res.json(db.prepare('SELECT id, name, slug FROM establishments WHERE id = ? AND active = 1').all(req.user!.establishment_id));
+});
 
 router.get('/catalog', (req: Request, res: Response) => {
   const est = establishment(req.query.slug as string);

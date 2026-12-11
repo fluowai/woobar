@@ -210,6 +210,8 @@ export const api = {
 
   // Establishments
   getEstablishments: () => request('/establishments'),
+  // Totem sem slug: estabelecimentos do usuário logado (qualquer papel).
+  getMyKioskEstablishments: () => request('/kiosk/establishments'),
   getSettings: () => request('/establishments/settings'),
   updateSettings: (data: any) => request('/establishments/settings', { method: 'PUT', body: JSON.stringify(data) }),
 

@@ -103,6 +103,59 @@ describe('Totem / Cardápio sem fallback de estabelecimento', () => {
   });
 });
 
+// Totem sem slug — estabelecimentos do usuário logado (fallback do front:
+// 1 bar → usa direto; vários → seletor; anônimo → 401 e o front mostra
+// o botão de login). Nunca devolve bar de outro usuário (G15).
+describe('Totem sem slug — GET /api/kiosk/establishments', () => {
+  let adminToken: string;
+  let waiterToken: string;
+  let megaToken: string;
+  let noEstToken: string;
+
+  beforeAll(async () => {
+    db.prepare('INSERT INTO users (id, establishment_id, name, email, password_hash, role) VALUES (?,?,?,?,?,?)')
+      .run(uuid(), null, 'Sem Bar', 'noest@kiosk.test', bcrypt.hashSync('Senha123', 10), 'admin');
+    adminToken = await login('admin-a@kiosk.test', 'Senha123');
+    waiterToken = await login('waiter-a@kiosk.test', 'Senha123');
+    megaToken = await login('mega@kiosk.test', 'Senha123');
+    noEstToken = await login('noest@kiosk.test', 'Senha123');
+  });
+
+  it('anônimo recebe 401', async () => {
+    const res = await req('GET', '/api/kiosk/establishments');
+    expect(res.status).toBe(401);
+  });
+
+  it('admin com um estabelecimento recebe só o dele', async () => {
+    const res = await req('GET', '/api/kiosk/establishments', undefined, adminToken);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveLength(1);
+    expect(data[0].slug).toBe('bar-a');
+  });
+
+  it('garçom recebe o próprio estabelecimento (sem exigir papel admin)', async () => {
+    const res = await req('GET', '/api/kiosk/establishments', undefined, waiterToken);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveLength(1);
+    expect(data[0].slug).toBe('bar-a');
+  });
+
+  it('superadmin recebe todos os estabelecimentos ativos', async () => {
+    const res = await req('GET', '/api/kiosk/establishments', undefined, megaToken);
+    expect(res.status).toBe(200);
+    const slugs = (await res.json()).map((e: any) => e.slug).sort();
+    expect(slugs).toEqual(['bar-a', 'bar-b']);
+  });
+
+  it('usuário sem estabelecimento recebe lista vazia', async () => {
+    const res = await req('GET', '/api/kiosk/establishments', undefined, noEstToken);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+});
+
 // #4 — Criação de mesa via API
 describe('Criação de mesa (POST /api/tables)', () => {
   let adminToken: string;

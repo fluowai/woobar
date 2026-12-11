@@ -16,6 +16,17 @@ function authenticateAgent(req: Request, res: Response) {
   return agent;
 }
 
+/**
+ * Status HTTP de um resultado de queuePrint. Falha de configuração
+ * (impressão desativada / sem IP) é 409: não há gateway envolvido, então
+ * 502 (Bad Gateway) mentiria sobre a causa. 502 fica só para falha real
+ * de comunicação com a impressora (upstream). Sucesso/pendente: 200.
+ */
+function printFailureStatus(result: { status: string; kind?: 'config' | 'upstream' }): number {
+  if (result.status !== 'failed') return 200;
+  return result.kind === 'config' ? 409 : 502;
+}
+
 router.get('/agent/next', (req: Request, res: Response) => {
   const agent = authenticateAgent(req, res); if (!agent) return;
   const claim = db.transaction(() => {
@@ -60,7 +71,7 @@ router.put('/config', roleGuard('admin', 'manager'), (req: Request, res: Respons
 router.post('/test', roleGuard('admin', 'manager'), async (req: Request, res: Response) => {
   const establishment = db.prepare('SELECT name FROM establishments WHERE id = ?').get(req.user!.establishment_id) as any;
   const result = await queuePrint(req.user!.establishment_id, 'test', null, { establishment: establishment?.name || 'Woobar', title: 'TESTE DE IMPRESSAO', lines: [{ label: 'Conexao realizada com sucesso' }, { label: new Date().toLocaleString('pt-BR') }], footer: 'Impressora configurada.' });
-  res.status(result.status === 'failed' ? 502 : 200).json(result);
+  res.status(printFailureStatus(result)).json(result);
 });
 
 router.post('/agent/pair', roleGuard('admin'), (req: Request, res: Response) => {
@@ -75,7 +86,7 @@ router.post('/jobs/:id/retry', roleGuard('admin', 'manager'), async (req: Reques
   const job = db.prepare('SELECT * FROM print_jobs WHERE id = ? AND establishment_id = ?').get(req.params.id, req.user!.establishment_id) as any;
   if (!job) { res.status(404).json({ error: 'Trabalho nao encontrado' }); return; }
   const result = await queuePrint(req.user!.establishment_id, job.type, job.reference_id, JSON.parse(job.payload_json));
-  res.status(result.status === 'failed' ? 502 : 200).json(result);
+  res.status(printFailureStatus(result)).json(result);
 });
 
 router.post('/token/:code', async (req: Request, res: Response) => {
@@ -83,7 +94,7 @@ router.post('/token/:code', async (req: Request, res: Response) => {
   if (!token) { res.status(404).json({ error: 'Ficha nao encontrada' }); return; }
   const establishment = db.prepare('SELECT name FROM establishments WHERE id = ?').get(req.user!.establishment_id) as any;
   const result = await queuePrint(req.user!.establishment_id, 'token', token.id, { establishment: establishment?.name || 'Woobar', title: token.type === 'ticket' ? 'FICHA DE CONSUMO' : 'FICHA DE BAR', subtitle: token.item_name, code: token.code, qrValue: token.code, lines: [{ label: 'Valor', value: `R$ ${Number(token.price).toFixed(2)}` }, { label: 'Status', value: token.status === 'valid' ? 'VALIDA' : 'UTILIZADA' }] });
-  res.status(result.status === 'failed' ? 502 : 200).json(result);
+  res.status(printFailureStatus(result)).json(result);
 });
 
 router.post('/ticket/:code', async (req: Request, res: Response) => {
@@ -92,7 +103,7 @@ router.post('/ticket/:code', async (req: Request, res: Response) => {
     WHERE ts.code = ? AND e.establishment_id = ?`).get(req.params.code, req.user!.establishment_id) as any;
   if (!ticket) { res.status(404).json({ error: 'Ingresso nao encontrado' }); return; }
   const result = await queuePrint(req.user!.establishment_id, 'event_ticket', ticket.id, { establishment: ticket.establishment_name || 'Woobar', title: ticket.event_title, subtitle: ticket.ticket_name, code: ticket.code, qrValue: ticket.code, lines: [{ label: 'Quantidade', value: String(ticket.quantity) }, { label: 'Total', value: `R$ ${Number(ticket.total).toFixed(2)}` }, { label: 'Comprador', value: ticket.buyer_name || 'Nao informado' }] });
-  res.status(result.status === 'failed' ? 502 : 200).json(result);
+  res.status(printFailureStatus(result)).json(result);
 });
 
 router.post('/order/:id', async (req: Request, res: Response) => {
@@ -132,7 +143,7 @@ router.post('/order/:id', async (req: Request, res: Response) => {
     lines,
     footer: 'Obrigado pela preferencia!',
   });
-  res.status(result.status === 'failed' ? 502 : 200).json(result);
+  res.status(printFailureStatus(result)).json(result);
 });
 
 router.post('/table-order/:id', async (req: Request, res: Response) => {
@@ -165,7 +176,7 @@ router.post('/table-order/:id', async (req: Request, res: Response) => {
     lines,
     footer: 'Nao e documento fiscal - Conferir consumo',
   });
-  res.status(result.status === 'failed' ? 502 : 200).json(result);
+  res.status(printFailureStatus(result)).json(result);
 });
 
 export default router;

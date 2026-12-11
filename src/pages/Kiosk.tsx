@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Search, Plus, Minus, ShoppingCart, ArrowLeft, CheckCircle, CreditCard, QrCode, Store } from 'lucide-react';
-import { publicApi } from '../lib/api';
+import { publicApi, api, getToken } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { cn, formatBRL} from '../lib/utils';
 
 export default function Kiosk() {
+  const { user, loading: authLoading } = useAuth();
   const [catalog, setCatalog] = useState<any>({ establishment: { name: 'Woobar' }, products: [] });
   const [category, setCategory] = useState('Todos');
   const [search, setSearch] = useState('');
@@ -15,17 +18,58 @@ export default function Kiosk() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notConfigured, setNotConfigured] = useState(false);
+  // Escolha de estabelecimento quando há mais de um (ou quando o slug é
+  // inválido): o usuário escolhe o próprio bar — nunca o de outro (G15).
+  const [choices, setChoices] = useState<any[] | null>(null);
   // O totem é por estabelecimento: o slug vem da URL (?slug=meu-bar).
   // Sem slug válido o servidor responde 404 e o totem mostra o estado
   // "não configurado" — nunca o cardápio de outro bar (G15).
-  const [slug] = useState(() => new URLSearchParams(window.location.search).get('slug') || '');
+  const [slug, setSlug] = useState(() => new URLSearchParams(window.location.search).get('slug') || '');
+
+  // Resolve o estabelecimento do usuário logado quando não há slug (ou o
+  // slug é inválido). Com exatamente um bar e sem slug na URL, usa direto;
+  // com vários, mostra o seletor; anônimo ou sem bar, fica na tela
+  // "não configurado" — agora com saída (login / voltar ao painel).
+  const resolveMine = async (autoSingle: boolean) => {
+    if (!getToken()) { setNotConfigured(true); return; }
+    try {
+      const list = await api.getMyKioskEstablishments();
+      if (!Array.isArray(list) || !list.length) { setNotConfigured(true); return; }
+      if (list.length === 1 && autoSingle) {
+        const only = list[0];
+        window.history.replaceState(null, '', `/totem?slug=${encodeURIComponent(only.slug)}`);
+        setSlug(only.slug);
+      } else {
+        setChoices(list);
+        setNotConfigured(true);
+      }
+    } catch {
+      // Sem estabelecimentos acessíveis: permanece na tela não configurado.
+      setNotConfigured(true);
+    }
+  };
+
+  const loadCatalog = (s: string) => {
+    setNotConfigured(false);
+    setChoices(null);
+    setError('');
+    publicApi.getKioskCatalog(s).then(setCatalog).catch((e:any)=>{
+      setError(e.message);
+      if (/n[aã]o encontrado/i.test(e.message || '')) {
+        setNotConfigured(true);
+        // Slug inválido: não redireciona sozinho — oferece a escolha.
+        resolveMine(false);
+      }
+    });
+  };
 
   useEffect(() => {
-    publicApi.getKioskCatalog(slug || undefined).then(setCatalog).catch((e:any)=>{
-      setError(e.message);
-      if (/n[aã]o encontrado/i.test(e.message || '')) setNotConfigured(true);
-    });
-  }, [slug]);
+    if (slug) { loadCatalog(slug); return; }
+    // Sem slug: aguarda a sessão resolver antes de decidir o caminho.
+    if (authLoading) return;
+    resolveMine(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, authLoading]);
   const categories = useMemo(() => ['Todos', ...Array.from(new Set(catalog.products.map((p:any)=>p.category).filter(Boolean)))], [catalog.products]) as string[];
   const visible = catalog.products.filter((p:any) => (category==='Todos'||p.category===category) && p.name.toLowerCase().includes(search.toLowerCase()));
   const count = (Object.values(cart) as number[]).reduce((a, b) => a + b, 0);
@@ -34,7 +78,7 @@ export default function Kiosk() {
   const finish = async () => { setBusy(true); setError(''); try { const order=await publicApi.createKioskOrder({ slug, customer_name: customer||'Cliente Totem', payment_method: payment, items:Object.entries(cart).map(([product_id,quantity])=>({product_id,quantity})) }); setResult(order); setStep('success'); setCart({}); } catch(e:any){setError(e.message);} finally{setBusy(false);} };
   const restart=()=>{setStep('menu');setResult(null);setCustomer('');setPayment('counter');};
 
-  if(notConfigured) return <div className="min-h-screen bg-stone-100 flex items-center justify-center p-6"><div className="text-center max-w-md bg-white rounded-3xl shadow-sm border p-8"><Store className="w-12 h-12 mx-auto mb-4 text-orange-500"/><h1 className="text-2xl font-bold text-stone-900">Totem não configurado</h1><p className="text-stone-500 mt-2">Este totem ainda não está vinculado a um estabelecimento. Peça ao responsável o link do totem com o slug do bar (ex.: /totem?slug=meu-bar).</p></div></div>;
+  if(notConfigured) return <div className="min-h-screen bg-stone-100 flex items-center justify-center p-6"><div className="text-center max-w-md bg-white rounded-3xl shadow-sm border p-8"><Store className="w-12 h-12 mx-auto mb-4 text-orange-500"/><h1 className="text-2xl font-bold text-stone-900">Totem não configurado</h1><p className="text-stone-500 mt-2">Este totem ainda não está vinculado a um estabelecimento. Peça ao responsável o link do totem com o slug do bar (ex.: /totem?slug=meu-bar).</p>{choices ? <div className="mt-6 text-left"><p className="font-bold text-stone-900 mb-3">Ou escolha um dos seus estabelecimentos:</p><div className="grid gap-2">{choices.map((c:any)=><button key={c.id} onClick={()=>{ window.history.replaceState(null, '', `/totem?slug=${encodeURIComponent(c.slug)}`); setSlug(c.slug); }} className="w-full p-4 rounded-2xl border-2 border-stone-200 hover:border-orange-500 font-bold text-left">{c.name}</button>)}</div></div> : null}<div className="mt-6 flex flex-col gap-2">{!authLoading && !user ? <Link to="/login" className="px-6 py-3 bg-orange-500 text-white rounded-xl font-bold">Entrar para escolher o bar</Link> : null}{!authLoading && user ? <Link to="/" className="px-6 py-3 bg-stone-900 text-white rounded-xl font-bold">Voltar ao painel</Link> : null}</div></div></div>;
 
   if(step==='success') return <div className="min-h-screen bg-emerald-600 text-white flex items-center justify-center p-6"><div className="text-center max-w-lg"><CheckCircle className="w-24 h-24 mx-auto mb-6"/><h1 className="text-4xl md:text-6xl font-bold">Pedido recebido!</h1><p className="text-xl mt-4 opacity-90">Acompanhe pelo numero</p><div className="text-6xl md:text-8xl font-black my-8 tracking-widest">{result?.order_number}</div><p className="text-xl">Total: {formatBRL(Number(result?.total))}</p><button onClick={restart} className="mt-10 bg-white text-emerald-700 px-10 py-4 rounded-2xl font-bold text-lg">Novo pedido</button></div></div>;
 
