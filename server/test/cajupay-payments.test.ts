@@ -206,15 +206,90 @@ describe('CajuPay — criação de cobrança PIX', () => {
 });
 
 describe('CajuPay — webhook pix.payment.paid', () => {
-  function webhookBody(paymentId: string, type = 'pix.payment.paid') {
+  // Payload REAL da CajuPay (módulo 12): o ID do pagamento vem em
+  // `data.object.cajupay_payment_id` — é o `payment_id` da criação.
+  // `id` do envelope é o ID do *evento*, não do pagamento.
+  function webhookBody(paymentId: string, type = 'pix.payment.paid', idField = 'cajupay_payment_id') {
     return {
       id: `evt-${paymentId}`,
       type,
       api_version: '2026-11-18',
       created: Math.floor(Date.now() / 1000),
-      data: { object: { payment_id: paymentId, status: 'paid' } },
+      data: { object: { [idField]: paymentId, status: 'paid', amount_cents: 5500, currency: 'BRL' } },
     };
   }
+
+  it('aprova o pagamento com o payload real (data.object.cajupay_payment_id)', async () => {
+    const paymentId = uuid();
+    insertPayment(paymentId, estId, orderId, 'cj-webhook-real-payload');
+    cajupayMock = (url: string) => {
+      expect(url).toBe('https://api.cajupay.com.br/api/payments/cj-webhook-real-payload');
+      return jsonRes(200, { payment_id: 'cj-webhook-real-payload', status: 'paid' });
+    };
+
+    const body = webhookBody('cj-webhook-real-payload');
+    const raw = JSON.stringify(body);
+    const ts = Math.floor(Date.now() / 1000);
+    const res = await req('POST', '/api/payments/webhook/cajupay', raw, undefined, {
+      'X-CajuPay-Signature': sign(CAJU_WEBHOOK_SECRET, ts, raw),
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.received).toBe(true);
+    expect(data.status).toBe('approved');
+
+    const payment = db.prepare('SELECT status FROM payments WHERE id = ?').get(paymentId) as any;
+    expect(payment.status).toBe('approved');
+    const order = db.prepare('SELECT payment_status, status FROM orders WHERE id = ?').get(orderId) as any;
+    expect(order.payment_status).toBe('paid');
+    expect(order.status).toBe('preparing');
+  });
+
+  it('aceita o fallback data.object.payment_id (payload antigo / simulador)', async () => {
+    const paymentId = uuid();
+    insertPayment(paymentId, estId, orderId, 'cj-webhook-fallback');
+    cajupayMock = (url: string) => {
+      expect(url).toBe('https://api.cajupay.com.br/api/payments/cj-webhook-fallback');
+      return jsonRes(200, { payment_id: 'cj-webhook-fallback', status: 'paid' });
+    };
+
+    const body = webhookBody('cj-webhook-fallback', 'pix.payment.paid', 'payment_id');
+    const raw = JSON.stringify(body);
+    const ts = Math.floor(Date.now() / 1000);
+    const res = await req('POST', '/api/payments/webhook/cajupay', raw, undefined, {
+      'X-CajuPay-Signature': sign(CAJU_WEBHOOK_SECRET, ts, raw),
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('approved');
+    const payment = db.prepare('SELECT status FROM payments WHERE id = ?').get(paymentId) as any;
+    expect(payment.status).toBe('approved');
+  });
+
+  it('não confunde o ID do evento (envelope id) com o ID do pagamento', async () => {
+    const paymentId = uuid();
+    insertPayment(paymentId, estId, orderId, 'cj-webhook-event-id');
+    cajupayMock = () => { throw new Error('não deveria revalidar sem ID de pagamento'); };
+
+    // data.object sem nenhum campo de ID: só o envelope tem `id` (evento).
+    const body = {
+      id: 'evt-cj-webhook-event-id',
+      type: 'pix.payment.paid',
+      api_version: '2026-11-18',
+      created: Math.floor(Date.now() / 1000),
+      data: { object: { status: 'paid' } },
+    };
+    const raw = JSON.stringify(body);
+    const ts = Math.floor(Date.now() / 1000);
+    const res = await req('POST', '/api/payments/webhook/cajupay', raw, undefined, {
+      'X-CajuPay-Signature': sign(CAJU_WEBHOOK_SECRET, ts, raw),
+    });
+    expect(res.status).toBe(401);
+    const data = await res.json();
+    expect(data.status).toBe('missing_payment_id');
+    const payment = db.prepare('SELECT status FROM payments WHERE id = ?').get(paymentId) as any;
+    expect(payment.status).toBe('pending');
+  });
 
   it('aprova o pagamento com assinatura válida e revalidação na API', async () => {
     const paymentId = uuid();
@@ -304,6 +379,54 @@ describe('CajuPay — webhook pix.payment.paid', () => {
     expect(data.status).toBe('pending');
     const payment = db.prepare('SELECT status FROM payments WHERE id = ?').get(paymentId) as any;
     expect(payment.status).toBe('pending');
+  });
+});
+
+describe('CajuPay — webhook pix.payment.refunded', () => {
+  function refundBody(externalId: string) {
+    return {
+      id: `evt-refund-${externalId}`,
+      type: 'pix.payment.refunded',
+      api_version: '2026-11-18',
+      created: Math.floor(Date.now() / 1000),
+      data: { object: { cajupay_payment_id: externalId, status: 'refunded', amount_cents: 5500, currency: 'BRL' } },
+    };
+  }
+
+  async function postRefund(externalId: string) {
+    const raw = JSON.stringify(refundBody(externalId));
+    const ts = Math.floor(Date.now() / 1000);
+    return req('POST', '/api/payments/webhook/cajupay', raw, undefined, {
+      'X-CajuPay-Signature': sign(CAJU_WEBHOOK_SECRET, ts, raw),
+    });
+  }
+
+  it('marca refunded um pagamento já aprovado (pago e depois reembolsado)', async () => {
+    const paymentId = uuid();
+    insertPayment(paymentId, estId, orderId, 'cj-refund-after-paid');
+    db.prepare("UPDATE payments SET status = 'approved', paid_at = datetime('now') WHERE id = ?").run(paymentId);
+    cajupayMock = () => { throw new Error('refund não precisa revalidar na API'); };
+
+    const res = await postRefund('cj-refund-after-paid');
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.received).toBe(true);
+    expect(data.status).toBe('refunded');
+    const payment = db.prepare('SELECT status FROM payments WHERE id = ?').get(paymentId) as any;
+    expect(payment.status).toBe('refunded');
+  });
+
+  it('marca refunded um pagamento ainda pendente', async () => {
+    const paymentId = uuid();
+    insertPayment(paymentId, estId, orderId, 'cj-refund-pending');
+    cajupayMock = () => { throw new Error('refund não precisa revalidar na API'); };
+
+    const res = await postRefund('cj-refund-pending');
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('refunded');
+    const payment = db.prepare('SELECT status FROM payments WHERE id = ?').get(paymentId) as any;
+    expect(payment.status).toBe('refunded');
   });
 });
 

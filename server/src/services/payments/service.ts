@@ -512,7 +512,11 @@ export async function fetchCajuPayPaymentStatus(payment: PaymentRecord, settings
 export async function handleCajuPayWebhook(req: any): Promise<{ handled: boolean; status?: string }> {
   const event = req.body ?? {};
   const data = event?.data?.object || event?.data || {};
-  const externalId = String(data.payment_id || data.id || '');
+  // Payload real da CajuPay (módulo 12): o ID do pagamento vem em
+  // `data.object.cajupay_payment_id` — é o `payment_id` devolvido na
+  // criação. `payment_id` é aceito como fallback (payloads antigos /
+  // simulador). `id` NÃO é fallback: no envelope é o ID do *evento*.
+  const externalId = String(data.cajupay_payment_id || data.payment_id || '');
   if (!externalId) {
     return { handled: false, status: 'missing_payment_id' };
   }
@@ -544,7 +548,9 @@ export async function handleCajuPayWebhook(req: any): Promise<{ handled: boolean
     return { handled: false, status: 'revalidation_failed' };
   }
   if (type === 'pix.payment.refunded') {
-    db.prepare("UPDATE payments SET status = 'refunded', updated_at = datetime('now') WHERE id = ? AND status = 'pending'").run(payment.id);
+    // Um pedido pago e depois reembolsado também precisa mudar de status:
+    // o WHERE anterior só casava 'pending'.
+    db.prepare("UPDATE payments SET status = 'refunded', updated_at = datetime('now') WHERE id = ? AND status IN ('pending', 'approved')").run(payment.id);
     return { handled: true, status: 'refunded' };
   }
   return { handled: true, status: 'ignored' };
