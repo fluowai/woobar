@@ -366,6 +366,17 @@ export function initDatabase() {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
+    -- M1 (pentest 2026-12-11): denylist de access tokens revogados no logout.
+    -- O JWT é stateless; sem isto o token continuava válido por até 2h após
+    -- o logout. A linha expira junto com o token (expires_at) e é removida
+    -- oportunisticamente no logout.
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+      jti TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id),
+      expires_at TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS audit_log (
       id TEXT PRIMARY KEY,
       user_id TEXT REFERENCES users(id),
@@ -648,6 +659,14 @@ export function initDatabase() {
   if (!barTokenColumns.some(c => c.name === 'expires_at')) db.exec("ALTER TABLE bar_tokens ADD COLUMN expires_at TEXT");
   if (!barTokenColumns.some(c => c.name === 'used_at')) db.exec("ALTER TABLE bar_tokens ADD COLUMN used_at TEXT");
   if (!barTokenColumns.some(c => c.name === 'used_by')) db.exec("ALTER TABLE bar_tokens ADD COLUMN used_by TEXT");
+
+  const userColumns = db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
+  // M1 (pentest 2026-12-11): versão de sessão do usuário. Todo access token
+  // carrega a versão vigente (claim `tv`); na troca de senha a versão é
+  // incrementada e todos os tokens anteriores passam a ser rejeitados.
+  if (!userColumns.some(c => c.name === 'token_version')) {
+    db.exec("ALTER TABLE users ADD COLUMN token_version INTEGER DEFAULT 0");
+  }
 
   const whatsappConnectionColumns = db.prepare("PRAGMA table_info(whatsapp_connections)").all() as Array<{ name: string }>;
   if (whatsappConnectionColumns.length && !whatsappConnectionColumns.some(c => c.name === 'webhook_secret')) db.exec("ALTER TABLE whatsapp_connections ADD COLUMN webhook_secret TEXT");

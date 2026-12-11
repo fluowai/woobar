@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import db from '../db/schema.js';
-import { generateToken, generateRefreshToken, verifyRefreshToken, authMiddleware, roleGuard } from '../middleware/auth.js';
+import { generateToken, generateRefreshToken, verifyRefreshToken, authMiddleware, roleGuard, revokeAccessToken, revokeAllUserSessions, getTokenFromReq } from '../middleware/auth.js';
 import { validate, schemas } from '../lib/validate.js';
 import { canAssignRole } from '../lib/roles.js';
 import { v4 as uuid } from 'uuid';
@@ -142,10 +142,39 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
 
 router.post('/logout', authMiddleware, (req: Request, res: Response) => {
   const { refreshToken } = req.body;
+  // M1: o logout invalida TODAS as sessões do usuário — o access token
+  // apresentado (denylist por `jti`) e qualquer outro token emitido antes
+  // (versão de sessão incrementada). Sem isto, o token continuava válido
+  // por até 2h após o logout (reprodução do pentest: /me com o token
+  // original e com o token renovado davam 200 após o logout).
+  const accessToken = getTokenFromReq(req);
+  if (accessToken) revokeAccessToken(accessToken);
   if (refreshToken) {
     db.prepare('DELETE FROM refresh_tokens WHERE id = ?').run(refreshToken);
   }
-  db.prepare('DELETE FROM refresh_tokens WHERE user_id = ?').run(req.user!.id);
+  revokeAllUserSessions(req.user!.id);
+  res.clearCookie('token');
+  res.json({ success: true });
+});
+
+// M1: troca de senha invalida TODAS as sessões do usuário (access tokens
+// anteriores passam a dar 401 e refresh tokens são apagados). O token usado
+// nesta chamada também é invalidado — o front deve deslogar após a troca.
+router.post('/change-password', authMiddleware, validate(schemas.changePassword), (req: Request, res: Response) => {
+  const { current_password, new_password } = req.body;
+
+  const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.user!.id) as any;
+  if (!user) { res.status(404).json({ error: 'Usuário não encontrado' }); return; }
+  if (!bcrypt.compareSync(current_password, user.password_hash)) {
+    logAudit(user.id, 'change_password_failed', 'user', user.id);
+    res.status(401).json({ error: 'Senha atual incorreta' });
+    return;
+  }
+
+  const hash = bcrypt.hashSync(new_password, 10);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+  revokeAllUserSessions(user.id);
+  logAudit(user.id, 'change_password', 'user', user.id);
   res.clearCookie('token');
   res.json({ success: true });
 });

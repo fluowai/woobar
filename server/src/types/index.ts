@@ -4,6 +4,10 @@ export interface UserPayload {
   email: string;
   role: string;
   establishment_id: string;
+  /** M1: id único do token (denylist no logout). */
+  jti?: string;
+  /** M1: versão de sessão do usuário (invalidada na troca de senha). */
+  tv?: number;
 }
 
 declare global {
