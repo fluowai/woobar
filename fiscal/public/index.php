@@ -53,6 +53,7 @@ try {
     $result = match ($path) {
         '/status' => $api->status($data),
         '/nfce/emitir' => $api->emitir($data),
+        '/nfce/preview' => $api->preview($data),
         '/nfce/cancelar' => $api->cancelar($data),
         '/nfce/inutilizar' => $api->inutilizar($data),
         default => throw new RuntimeException('Rota não encontrada', 404),

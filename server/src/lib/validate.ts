@@ -60,6 +60,8 @@ export const schemas = {
     ncm: z.string().length(8, 'NCM deve ter 8 dígitos').optional().default('22030000'),
     cfop: z.string().length(4, 'CFOP deve ter 4 dígitos').optional().default('5102'),
     csosn: z.string().optional().default('102'),
+    cst: z.string().optional().default('00'),
+    icms_rate: z.number().min(0).max(100).optional().default(17),
     origin: z.number().int().min(0).max(8).optional().default(0),
     unit: z.string().optional().default('UN'),
   }),
