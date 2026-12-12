@@ -222,14 +222,11 @@ export const schemas = {
   }),
 
   paymentSettings: z.object({
-    provider: z.enum(['mercadopago', 'mock', 'cajupay']).optional().default('mercadopago'),
+    provider: z.enum(['mercadopago', 'mock']).optional().default('mercadopago'),
     access_token: z.string().optional(),
     public_key: z.string().optional(),
     webhook_secret: z.string().optional(),
     pix_key: z.string().optional(),
-    cajupay_api_key: z.string().optional(),
-    cajupay_api_secret: z.string().optional(),
-    cajupay_webhook_secret: z.string().optional(),
     auto_approve_test: z.union([z.literal(0), z.literal(1), z.boolean()]).optional().default(0),
     active: z.union([z.literal(0), z.literal(1), z.boolean()]).optional().default(1),
   }),

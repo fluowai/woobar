@@ -555,9 +555,6 @@ export function initDatabase() {
       public_key TEXT,
       webhook_secret TEXT,
       pix_key TEXT,
-      cajupay_api_key TEXT,
-      cajupay_api_secret TEXT,
-      cajupay_webhook_secret TEXT,
       auto_approve_test INTEGER DEFAULT 0,
       active INTEGER DEFAULT 1,
       updated_at TEXT DEFAULT (datetime('now'))
@@ -706,17 +703,6 @@ export function initDatabase() {
 
   const whatsappConnectionColumns = db.prepare("PRAGMA table_info(whatsapp_connections)").all() as Array<{ name: string }>;
   if (whatsappConnectionColumns.length && !whatsappConnectionColumns.some(c => c.name === 'webhook_secret')) db.exec("ALTER TABLE whatsapp_connections ADD COLUMN webhook_secret TEXT");
-
-  // CajuPay (PR feat/cajupay-pix): credenciais próprias por estabelecimento.
-  // Colunas dedicadas em vez de reutilizar access_token/public_key do Mercado
-  // Pago — misturar segredos de provedores diferentes na mesma coluna é
-  // erro certo na troca de provider. Segredo nunca sai do servidor.
-  const paymentSettingsColumns = db.prepare("PRAGMA table_info(payment_settings)").all() as Array<{ name: string }>;
-  if (paymentSettingsColumns.length) {
-    if (!paymentSettingsColumns.some(c => c.name === 'cajupay_api_key')) db.exec("ALTER TABLE payment_settings ADD COLUMN cajupay_api_key TEXT");
-    if (!paymentSettingsColumns.some(c => c.name === 'cajupay_api_secret')) db.exec("ALTER TABLE payment_settings ADD COLUMN cajupay_api_secret TEXT");
-    if (!paymentSettingsColumns.some(c => c.name === 'cajupay_webhook_secret')) db.exec("ALTER TABLE payment_settings ADD COLUMN cajupay_webhook_secret TEXT");
-  }
 
   // B7 (pentest): token efêmero vinculado ao pedido, exigido na cobrança
   // PIX pública do totem. Emitido na criação do pedido no totem.
