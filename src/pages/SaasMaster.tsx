@@ -645,9 +645,10 @@ export default function SaasMaster() {
                     onChange={e => setFormData({ ...formData, plan_slug: e.target.value })}
                     className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-semibold"
                   >
+                    <option value="free">Grátis (R$ 0 — até 100 pedidos/mês)</option>
                     <option value="starter">Starter (R$ 97/mês)</option>
                     <option value="pro">Pro Bar & KDS (R$ 197/mês)</option>
-                    <option value="enterprise">Enterprise & Fiscal (R$ 349/mês)</option>
+                    <option value="enterprise">Enterprise (R$ 349/mês)</option>
                   </select>
                 </div>
                 <div>
@@ -698,9 +699,10 @@ export default function SaasMaster() {
                   onChange={e => setEditPlanData({ ...editPlanData, plan_slug: e.target.value })}
                   className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-semibold"
                 >
+                  <option value="free">Grátis (R$ 0 — até 100 pedidos/mês)</option>
                   <option value="starter">Starter PDV (R$ 97/mês)</option>
                   <option value="pro">Pro Bar & KDS (R$ 197/mês)</option>
-                  <option value="enterprise">Enterprise & Fiscal (R$ 349/mês)</option>
+                  <option value="enterprise">Enterprise (R$ 349/mês)</option>
                 </select>
               </div>
 

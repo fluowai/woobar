@@ -767,6 +767,23 @@ function initSaasDefaults() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
 
+  // Plano Grátis — porta de entrada (DECISOES.md D4, 2026-12-11):
+  // PDV + mesas + cardápio QR, até 100 pedidos/mês. Sem KDS, fiscal,
+  // delivery ou WhatsApp. Trial vencido cai para cá (não trava a operação).
+  insertPlan.run(
+    'plan-free',
+    'Grátis',
+    'free',
+    'Para começar: PDV, Mesas e Cardápio Digital. Até 100 pedidos/mês.',
+    0.00,
+    0.00,
+    5,
+    2,
+    30,
+    JSON.stringify(['pos', 'tables', 'menu_qr']),
+    0
+  );
+
   insertPlan.run(
     'plan-starter',
     'Starter PDV',
@@ -785,21 +802,21 @@ function initSaasDefaults() {
     'plan-pro',
     'Pro Bar & KDS',
     'pro',
-    'Completo para choperias, restaurantes e bares com cozinha, fichas e delivery.',
+    'Completo para choperias, restaurantes e bares com cozinha, fichas, delivery e emissão fiscal NFC-e.',
     197.00,
     1970.00,
     50,
     15,
     300,
-    JSON.stringify(['pos', 'tables', 'menu_qr', 'reports', 'kds', 'tokens', 'inventory', 'whatsapp', 'delivery']),
+    JSON.stringify(['pos', 'tables', 'menu_qr', 'reports', 'kds', 'tokens', 'inventory', 'whatsapp', 'delivery', 'fiscal']),
     1
   );
 
   insertPlan.run(
     'plan-enterprise',
-    'Enterprise & Fiscal',
+    'Enterprise',
     'enterprise',
-    'Para grandes casas noturnas, baladas, eventos, totem de autoatendimento e emissão fiscal NFC-e.',
+    'Para grandes casas noturnas, baladas e eventos: totem de autoatendimento, eventos, canais (iFood/Uber/Rappi/99Food), multi-loja e suporte prioritário.',
     349.00,
     3490.00,
     999,
@@ -808,6 +825,25 @@ function initSaasDefaults() {
     JSON.stringify(['pos', 'tables', 'menu_qr', 'reports', 'kds', 'tokens', 'inventory', 'whatsapp', 'delivery', 'fiscal', 'kiosk', 'events', 'channels']),
     0
   );
+
+  // Bancos existentes: INSERT OR IGNORE não atualiza linhas já seedadas,
+  // então Pro não ganharia 'fiscal' e Enterprise manteria o nome antigo.
+  // Correção idempotente (roda a cada inicialização, sem efeito após aplicar):
+  db.prepare(`
+    UPDATE saas_plans
+    SET features_json = json_insert(features_json, '$[#]', 'fiscal')
+    WHERE slug = 'pro' AND features_json NOT LIKE '%"fiscal"%'
+  `).run();
+
+  db.prepare(`
+    UPDATE saas_plans
+    SET name = 'Enterprise',
+        description = 'Para grandes casas noturnas, baladas e eventos: totem de autoatendimento, eventos, canais (iFood/Uber/Rappi/99Food), multi-loja e suporte prioritário.'
+    WHERE slug = 'enterprise' AND (
+        name <> 'Enterprise' OR
+        description <> 'Para grandes casas noturnas, baladas e eventos: totem de autoatendimento, eventos, canais (iFood/Uber/Rappi/99Food), multi-loja e suporte prioritário.'
+    )
+  `).run();
 
   // Vincular estabelecimentos existentes sem assinatura ao plano enterprise ativo
   const ests = db.prepare('SELECT id FROM establishments').all() as Array<{ id: string }>;
