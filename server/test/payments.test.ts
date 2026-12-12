@@ -14,12 +14,13 @@ const adminId = uuid();
 const waiterId = uuid();
 const orderId = uuid();
 
-const req = (method: string, path: string, body?: any, token?: string) =>
+const req = (method: string, path: string, body?: any, token?: string, headers?: Record<string, string>) =>
   fetch(`${base}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(headers || {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -167,5 +168,52 @@ describe('Módulo de Pagamentos Online & PIX Dinâmico (/api/payments)', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.received).toBe(true);
+  });
+
+  it('rejeita provider desconhecido ou removido (cajupay)', async () => {
+    const adminToken = await login('admin@pay.test', 'Senha123');
+    for (const provider of ['asgardpay', 'cajupay']) {
+      const res = await req('PUT', '/api/payments/settings', { provider }, adminToken);
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('não vaza colunas legadas de gateway removido no GET settings', async () => {
+    // Banco antigo pode manter colunas de gateway removido com segredos;
+    // a API monta a resposta campo a campo e nunca as expõe.
+    const cols = db.prepare('PRAGMA table_info(payment_settings)').all() as Array<{ name: string }>;
+    if (!cols.some(c => c.name === 'cajupay_api_secret')) {
+      db.exec('ALTER TABLE payment_settings ADD COLUMN cajupay_api_secret TEXT');
+    }
+    db.prepare('UPDATE payment_settings SET cajupay_api_secret = ? WHERE establishment_id = ?')
+      .run('segredo-legado-nao-vazar', estId);
+    const adminToken = await login('admin@pay.test', 'Senha123');
+    const res = await req('GET', '/api/payments/settings', undefined, adminToken);
+    expect(res.status).toBe(200);
+    const raw = await res.text();
+    expect(raw).not.toContain('cajupay');
+    expect(raw).not.toContain('segredo-legado-nao-vazar');
+  });
+
+  it('B7: aceita o token do pedido via header X-Order-Token', async () => {
+    const headerOrderId = uuid();
+    db.prepare(`
+      INSERT INTO orders (id, establishment_id, customer_name, items_json, total, status, payment_method, payment_status, channel, payment_token)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
+    `).run(headerOrderId, estId, 'Cliente Header', '[]', 42.0, 'pending', 'pix', 'unpaid', 'kiosk', 'tok-header-789');
+    const res = await req('POST', `/api/payments/public/pix/order/${headerOrderId}`, {
+      payer_name: 'Cliente Header',
+    }, undefined, { 'X-Order-Token': 'tok-header-789' });
+    expect(res.status).toBe(201);
+    const payment = await res.json();
+    expect(payment.status).toBe('pending');
+    expect(payment.provider).toBe('mercadopago');
+  });
+
+  it('B7: recusa token errado via header X-Order-Token', async () => {
+    const res = await req('POST', `/api/payments/public/pix/order/${orderId}`, {
+      payer_name: 'Cliente Teste PIX',
+    }, undefined, { 'X-Order-Token': 'errado' });
+    expect(res.status).toBe(401);
   });
 });

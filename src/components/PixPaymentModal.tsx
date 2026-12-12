@@ -10,7 +10,7 @@ interface PixPaymentModalProps {
 }
 
 /**
- * Modal de pagamento PIX (CajuPay ou Mercado Pago): exibe o QR code,
+ * Modal de pagamento PIX (Mercado Pago): exibe o QR code,
  * o copia-e-cola e faz polling do status público até `approved`.
  * A aprovação também chega por webhook + broadcast WS no servidor; o
  * polling aqui é a confirmação visível para quem está no caixa/totem.

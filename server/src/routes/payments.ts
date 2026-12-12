@@ -17,22 +17,6 @@ paymentWebhookRouter.post('/mercadopago', async (req: Request, res: Response) =>
   }
 });
 
-paymentWebhookRouter.post('/cajupay', async (req: Request, res: Response) => {
-  try {
-    const result = await paymentService.handleCajuPayWebhook(req);
-    // Sem assinatura válida (ou sem segredo configurado) não processamos:
-    // 401 fail-closed; a CajuPay só retenta 5xx/timeout, então uma
-    // assinatura inválida não gera loop de reenvio.
-    if (!result.handled && ['invalid_signature', 'missing_secret', 'missing_payment_id'].includes(result.status || '')) {
-      res.status(401).json({ received: false, ...result });
-      return;
-    }
-    res.status(200).json({ received: true, ...result });
-  } catch (err: any) {
-    res.status(200).json({ received: true, error: err.message });
-  }
-});
-
 paymentWebhookRouter.get('/mercadopago', async (req: Request, res: Response) => {
   // Mercado Pago testa endpoints enviando GET
   res.status(200).send('OK');
