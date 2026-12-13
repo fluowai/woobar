@@ -1,6 +1,6 @@
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace(/\/+$/, '');
 const REFRESH_TOKEN_KEY = 'woobar_refresh_token';
-const AUTH_PATHS = ['/auth/login', '/auth/refresh'];
+const AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/reset-password'];
 
 export const API_BASE = API_URL;
 
@@ -114,6 +114,7 @@ export const api = {
   // Auth
   login: (email: string, password: string) => request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (data: any) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  resetPassword: (token: string, newPassword: string) => request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, new_password: newPassword }) }),
   getMe: () => request('/auth/me'),
   logout: () => request('/auth/logout', {
     method: 'POST',
