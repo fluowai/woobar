@@ -60,7 +60,9 @@ export default function SaasMaster() {
   const loading = loadingMetrics || loadingTenants || loadingPlans;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [activeTab, setActiveTab] = useState<'tenants' | 'plans'>(
+  const [resellers, setResellers] = useState<any[]>([]);
+  const [resellerForm, setResellerForm] = useState({ name: '', slug: '', domain: '', primary_color: '#f97316', commission_pct: 20, admin_name: '', admin_email: '', admin_password: '' });
+  const [activeTab, setActiveTab] = useState<'tenants' | 'plans' | 'resellers'>(
     location.pathname.endsWith('/planos') ? 'plans' : 'tenants'
   );
 
@@ -102,6 +104,9 @@ export default function SaasMaster() {
       .then((t) => setTenants(Array.isArray(t) ? t : []))
       .catch((err: any) => console.error('Falha ao carregar estabelecimentos:', err.message))
       .finally(() => setLoadingTenants(false));
+    api.getResellers()
+      .then((r) => setResellers(Array.isArray(r) ? r : []))
+      .catch((err: any) => console.error('Falha ao carregar revendas:', err.message));
     api.getSaasPlans()
       .then((p) => setPlans(Array.isArray(p) ? p : []))
       .catch((err: any) => console.error('Falha ao carregar planos:', err.message))
@@ -311,7 +316,7 @@ export default function SaasMaster() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-3 border-b border-stone-200 pb-3">
+      <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 pb-3">
         <button
           onClick={() => { setActiveTab('tenants'); navigate('/mega-admin/estabelecimentos'); }}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-bold text-sm transition ${
@@ -331,6 +336,16 @@ export default function SaasMaster() {
           }`}
         >
           <Layers className="w-4 h-4" /> Planos de Venda ({plans.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('resellers')}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-bold text-sm transition ${
+            activeTab === 'resellers'
+              ? 'bg-stone-900 text-white shadow'
+              : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+          }`}
+        >
+          <Users className="w-4 h-4" /> Revendas White-Label ({resellers.length})
         </button>
       </div>
 
@@ -485,6 +500,48 @@ export default function SaasMaster() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'resellers' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form className="bg-white rounded-3xl border border-stone-200 p-6 space-y-3" onSubmit={async e => {
+            e.preventDefault();
+            try {
+              await api.createReseller({ ...resellerForm, commission_pct: Number(resellerForm.commission_pct), domain: resellerForm.domain || undefined });
+              alert('Revenda white-label criada!');
+              setResellerForm({ name: '', slug: '', domain: '', primary_color: '#f97316', commission_pct: 20, admin_name: '', admin_email: '', admin_password: '' });
+              loadData();
+            } catch (err: any) { alert(err.message || 'Erro ao criar revenda'); }
+          }}>
+            <h3 className="font-black text-stone-900">Nova revenda white-label</h3>
+            {([['name','Nome da revenda'],['slug','Slug (ex.: minha-marca)'],['domain','Domínio próprio (opcional)'],['admin_name','Nome do Super Admin'],['admin_email','E-mail do Super Admin'],['admin_password','Senha inicial']] as const).map(([field, label]) => (
+              <input key={field} required={field !== 'domain'} type={field === 'admin_password' ? 'password' : 'text'} placeholder={label}
+                value={(resellerForm as any)[field]} onChange={e => setResellerForm({ ...resellerForm, [field]: e.target.value })}
+                className="w-full px-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm" />
+            ))}
+            <label className="flex items-center gap-3 text-sm text-stone-600">Cor da marca
+              <input type="color" value={resellerForm.primary_color} onChange={e => setResellerForm({ ...resellerForm, primary_color: e.target.value })} />
+            </label>
+            <label className="block text-sm text-stone-600">Comissão sobre mensalidade (%)
+              <input type="number" min="0" max="100" value={resellerForm.commission_pct}
+                onChange={e => setResellerForm({ ...resellerForm, commission_pct: Number(e.target.value) })}
+                className="mt-1 w-full px-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm" />
+            </label>
+            <button className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl">Criar revenda</button>
+          </form>
+          <div className="lg:col-span-2 space-y-4">
+            {resellers.length === 0 && <div className="bg-white rounded-3xl border border-stone-200 p-8 text-stone-500">Nenhuma revenda ainda. Crie a primeira ao lado.</div>}
+            {resellers.map(r => (
+              <div key={r.id} className="bg-white rounded-3xl border border-stone-200 p-6 flex items-center justify-between gap-4">
+                <div>
+                  <div className="font-black text-stone-900">{r.name}</div>
+                  <div className="text-sm text-stone-500">{r.domain || `${r.slug} (sem domínio)`} · {r.tenant_count} restaurante(s) · comissão {r.commission_pct}%</div>
+                </div>
+                <span className="px-3 py-1 rounded-full text-xs font-bold" style={{ background: r.primary_color || '#f97316', color: '#fff' }}>{r.status}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}

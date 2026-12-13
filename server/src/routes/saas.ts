@@ -142,7 +142,7 @@ router.post('/verify-email', validate(z.object({ token: z.string().min(1, 'Token
     return;
   }
 
-  const user = db.prepare('SELECT id, name, email, role, establishment_id FROM users WHERE id = ?').get(userId) as any;
+  const user = db.prepare('SELECT id, name, email, role, establishment_id, reseller_id FROM users WHERE id = ?').get(userId) as any;
   if (!user) {
     res.status(400).json({ error: 'Link de confirmação inválido ou expirado. Solicite um novo link.' });
     return;
@@ -154,6 +154,7 @@ router.post('/verify-email', validate(z.object({ token: z.string().min(1, 'Token
     email: user.email,
     role: user.role,
     establishment_id: user.establishment_id,
+    reseller_id: user.reseller_id ?? null,
   });
   const refreshToken = generateRefreshToken(user.id);
 
@@ -350,6 +351,7 @@ router.post('/tenants/:id/impersonate', (req: Request, res: Response) => {
     return;
   }
 
+  audit(req.user!.id, 'saas_impersonation', 'establishment', req.params.id, { target_user_id: adminUser.id });
   const token = jwt.sign(
     {
       id: adminUser.id,

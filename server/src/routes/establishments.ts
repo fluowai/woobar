@@ -6,9 +6,13 @@ import { authMiddleware, roleGuard } from '../middleware/auth.js';
 const router = Router();
 router.use(authMiddleware);
 
-router.get('/', roleGuard('admin'), (req: Request, res: Response) => {
-  if (req.user!.role === 'superadmin') {
-    res.json(db.prepare('SELECT id, name, slug, address, phone, active FROM establishments WHERE active = 1').all());
+router.get('/', roleGuard('admin', 'reseller_admin'), (req: Request, res: Response) => {
+  if (req.user!.role === 'superadmin' || req.user!.role === 'mega_admin') {
+    res.json(db.prepare('SELECT id, name, slug, address, phone, active, reseller_id FROM establishments WHERE active = 1').all());
+    return;
+  }
+  if (req.user!.role === 'reseller_admin') {
+    res.json(db.prepare('SELECT id, name, slug, address, phone, active, reseller_id FROM establishments WHERE reseller_id = ?').all(req.user!.reseller_id));
     return;
   }
   // Admin só enxerga o próprio estabelecimento (isolamento de tenant)

@@ -72,10 +72,11 @@ function RequireRole({ roles, children }: { roles: string[]; children: React.Rea
 const R = {
   admin: ['admin'],
   manager: ['admin', 'manager'],
-  sales: ['admin', 'manager', 'waiter', 'attendant'],
+  sales: ['admin', 'manager', 'cashier', 'waiter', 'attendant'],
+  door: ['admin', 'manager', 'cashier', 'door', 'waiter', 'attendant'],
   kitchen: ['admin', 'manager', 'kitchen', 'waiter', 'pantry'],
   courier: ['admin', 'manager', 'courier'],
-  staff: ['admin', 'manager', 'waiter', 'attendant', 'kitchen', 'pantry', 'courier'],
+  staff: ['admin', 'manager', 'cashier', 'waiter', 'attendant', 'kitchen', 'pantry', 'courier', 'door'],
 };
 
 export default function App() {
@@ -100,7 +101,7 @@ export default function App() {
           ) : (
             <>
               <Route path="/login" element={<Navigate to="/" replace />} />
-              <Route path="/mega-admin" element={<RequireRole roles={['superadmin']}><MegaAdminLayout /></RequireRole>}>
+              <Route path="/mega-admin" element={<RequireRole roles={['superadmin', 'mega_admin']}><MegaAdminLayout /></RequireRole>}>
                 <Route index element={<SaasMaster />} />
                 <Route path="estabelecimentos" element={<SaasMaster />} />
                 <Route path="planos" element={<SaasMaster />} />
@@ -116,7 +117,7 @@ export default function App() {
                 <Route path="pos" element={<RequireRole roles={R.sales}><POS /></RequireRole>} />
                 <Route path="bar" element={<RequireRole roles={R.sales}><BarTokens /></RequireRole>} />
                 <Route path="events" element={<RequireRole roles={R.sales}><Events /></RequireRole>} />
-                <Route path="validation" element={<RequireRole roles={R.staff}><Validation /></RequireRole>} />
+                <Route path="validation" element={<RequireRole roles={R.door}><Validation /></RequireRole>} />
                 <Route path="cover" element={<RequireRole roles={R.sales}><CoverCharge /></RequireRole>} />
                 <Route path="users" element={<RequireRole roles={R.admin}><UsersPage /></RequireRole>} />
                 <Route path="kds" element={<RequireRole roles={R.kitchen}><KDS /></RequireRole>} />

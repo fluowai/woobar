@@ -99,6 +99,9 @@ export const schemas = {
       type: z.enum(['token', 'ticket']).optional().default('token'),
     })),
     payment_method: z.string().optional(),
+    delivery_channel: z.enum(['print', 'whatsapp', 'both']).optional().default('print'),
+    buyer_phone: z.string().min(10).max(20).optional(),
+    expires_hours: z.number().positive().max(720).optional(),
   }),
 
   sellTickets: z.object({
@@ -108,6 +111,8 @@ export const schemas = {
     total: z.number().min(0).optional().default(0),
     buyer_name: z.string().optional(),
     buyer_email: z.string().email().optional().or(z.literal('')),
+    buyer_phone: z.string().min(10).max(20).optional(),
+    promoter_id: z.string().optional(),
   }),
 
   coverEntry: z.object({
@@ -156,6 +161,9 @@ export const schemas = {
     name: z.string().min(1, 'Nome é obrigatório'),
     price: z.number().positive('Preço deve ser positivo'),
     available: z.number().int().min(0).optional().default(0),
+    lot_name: z.string().optional(),
+    lot_starts_at: z.string().optional(),
+    lot_ends_at: z.string().optional(),
   }),
 
   createChannel: z.object({

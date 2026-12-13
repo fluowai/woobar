@@ -266,7 +266,7 @@ export default function UsersPage() {
               <label className="block text-sm font-medium text-stone-600 mb-1">Função</label>
               <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value as UserRole }))}
                 className="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500">
-                {(['admin', 'manager', 'waiter', 'kitchen', 'pantry', 'courier', 'attendant'] as UserRole[]).map(r => (
+                {(['admin', 'manager', 'cashier', 'waiter', 'kitchen', 'pantry', 'courier', 'attendant', 'door', 'promoter'] as UserRole[]).map(r => (
                   <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                 ))}
               </select>

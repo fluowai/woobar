@@ -106,9 +106,37 @@ const webhookRouter = Router();
 
 router.use(authMiddleware);
 
+const MARKETPLACES = [
+  { type: 'ifood', name: 'iFood', stage: 'homologating', checklist: ['Aplicativo no iFood Developer Portal com CNPJ válido', 'Sandbox aprovado', 'Homologação Order+Events', 'Homologação Catalog por ticket', 'Loja autoriza no Portal do Parceiro', 'Pedido real confirmado em até 8 min'] },
+  { type: 'food99', name: '99Food', stage: 'adapter_ready', checklist: ['Credenciais da loja', 'Webhook assinado', 'Pedido real de ponta a ponta'] },
+  { type: 'rappi', name: 'Rappi', stage: 'adapter_ready', checklist: ['Credenciais da loja', 'Polling/webhook validado', 'Pedido real de ponta a ponta'] },
+  { type: 'uber', name: 'Uber Eats', stage: 'adapter_ready', checklist: ['Credenciais da loja', 'Webhook assinado', 'Pedido real de ponta a ponta'] },
+];
+
+/** Status honesto dos marketplaces: adapter no código não é homologação. */
+router.get('/marketplaces/status', roleGuard('admin', 'manager'), (req: Request, res: Response) => {
+  const channels = db.prepare('SELECT id, type, name, active FROM channels WHERE establishment_id = ?')
+    .all(req.user!.establishment_id) as any[];
+  const result = MARKETPLACES.map(m => {
+    const channel = channels.find(c => c.type === m.type);
+    const orders = channel
+      ? (db.prepare('SELECT COUNT(*) AS qty FROM channel_orders WHERE channel_id = ?').get(channel.id) as any)?.qty || 0
+      : 0;
+    return {
+      ...m,
+      configured: !!channel,
+      active: !!channel?.active,
+      channel_id: channel?.id || null,
+      orders_received: orders,
+      live: !!channel?.active && orders > 0,
+    };
+  });
+  res.json(result);
+});
+
 router.get('/', (req: Request, res: Response) => {
   const channels = db.prepare('SELECT * FROM channels WHERE establishment_id = ? ORDER BY name').all(req.user!.establishment_id);
-  const isPrivileged = ['admin', 'manager', 'superadmin'].includes(req.user!.role);
+  const isPrivileged = ['admin', 'manager', 'mega_admin', 'superadmin'].includes(req.user!.role);
   // Segredos só saem para admin/manager — nunca para garçom/cozinha/entregador
   res.json((channels as any[]).map(c => (isPrivileged ? maskChannel(c) : maskChannel({ ...c, config_json: '{}' }))));
 });

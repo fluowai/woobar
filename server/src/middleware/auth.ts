@@ -117,7 +117,10 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
 export function roleGuard(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const role = req.user?.role;
-    if (!role || (role !== 'superadmin' && !roles.includes(role))) {
+    // Mega Admin (legado superadmin) passa em tudo; revenda NÃO tem bypass —
+    // ela só entra onde 'reseller_admin' estiver explicitamente listado.
+    const isMega = role === 'mega_admin' || role === 'superadmin';
+    if (!role || (!isMega && !roles.includes(role))) {
       res.status(403).json({ error: 'Acesso não autorizado' });
       return;
     }

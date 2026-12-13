@@ -4,6 +4,7 @@ import { authMiddleware, roleGuard } from '../middleware/auth.js';
 import { validate, schemas } from '../lib/validate.js';
 import * as paymentService from '../services/payments/service.js';
 import db from '../db/schema.js';
+import { listProviderConfigs, saveProviderConfig, isPaymentProvider } from '../services/payments/providers.js';
 
 // Roteador público para webhooks
 export const paymentWebhookRouter = Router();
@@ -108,8 +109,24 @@ router.put('/settings', roleGuard('admin'), validate(schemas.paymentSettings), (
   }
 });
 
+// Catálogo de provedores (5+ meios) e status honesto de homologação
+router.get('/providers', roleGuard('admin', 'manager'), (req: Request, res: Response) => {
+  res.json(listProviderConfigs(req.user!.establishment_id));
+});
+
+router.put('/providers/:provider', roleGuard('admin'), (req: Request, res: Response) => {
+  const provider = String(req.params.provider);
+  if (!isPaymentProvider(provider)) { res.status(400).json({ error: 'Provedor desconhecido' }); return; }
+  const { credentials, public_key, webhook_secret, active } = req.body || {};
+  if (credentials !== undefined && (typeof credentials !== 'object' || credentials === null || Array.isArray(credentials))) {
+    res.status(400).json({ error: 'credentials deve ser um objeto' }); return;
+  }
+  const saved = saveProviderConfig(req.user!.establishment_id, provider, { credentials, public_key, webhook_secret, active });
+  res.json({ success: true, provider: saved });
+});
+
 // Gerar PIX para comanda de mesa
-router.post('/pix/table/:id', roleGuard('admin', 'manager', 'waiter', 'attendant'), validate(schemas.createPixCharge), async (req: Request, res: Response) => {
+router.post('/pix/table/:id', roleGuard('admin', 'manager', 'cashier', 'waiter', 'attendant'), validate(schemas.createPixCharge), async (req: Request, res: Response) => {
   try {
     const payment = await paymentService.createPixCharge({
       establishmentId: req.user!.establishment_id,
@@ -127,7 +144,7 @@ router.post('/pix/table/:id', roleGuard('admin', 'manager', 'waiter', 'attendant
 });
 
 // Gerar PIX para pedido (PDV/balcão — pedido criado pela equipe)
-router.post('/pix/order/:id', roleGuard('admin', 'manager', 'waiter', 'attendant'), validate(schemas.createPixCharge), async (req: Request, res: Response) => {
+router.post('/pix/order/:id', roleGuard('admin', 'manager', 'cashier', 'waiter', 'attendant'), validate(schemas.createPixCharge), async (req: Request, res: Response) => {
   try {
     const payment = await paymentService.createPixCharge({
       establishmentId: req.user!.establishment_id,

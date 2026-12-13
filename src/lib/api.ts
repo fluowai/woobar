@@ -262,6 +262,11 @@ export const api = {
     request(`/saas/tenants/${id}/plan`, { method: 'PATCH', body: JSON.stringify(data) }),
   impersonateTenant: (id: string) => request(`/saas/tenants/${id}/impersonate`, { method: 'POST' }),
   getSaasPlans: () => request('/saas/plans'),
+  getResellers: () => request('/resellers'),
+  createReseller: (data: any) => request('/resellers', { method: 'POST', body: JSON.stringify(data) }),
+  getMyReseller: () => request('/resellers/me'),
+  getPaymentProviders: () => request('/payments/providers'),
+  getMarketplacesStatus: () => request('/channels/marketplaces/status'),
   registerSaasTenant: (data: any) => request('/saas/register', { method: 'POST', body: JSON.stringify(data) }),
   // M3: verificação de e-mail do registro público.
   verifyEmail: (token: string) => request('/saas/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),

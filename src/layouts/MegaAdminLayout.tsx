@@ -16,7 +16,7 @@ export default function MegaAdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  if (user?.role !== 'superadmin') {
+  if (user?.role !== 'superadmin' && user?.role !== 'mega_admin') {
     navigate('/');
     return null;
   }

@@ -719,6 +719,7 @@ export function initDatabase() {
   const orderColumns2 = db.prepare("PRAGMA table_info(orders)").all() as Array<{ name: string }>;
   if (orderColumns2.length && !orderColumns2.some(c => c.name === 'payment_token')) db.exec("ALTER TABLE orders ADD COLUMN payment_token TEXT");
 
+  migrateSaasFoundation();
   migrateConstraints();
   migrateFiscalSettingsDefaults();
   migrateTenantSettings();
@@ -880,6 +881,86 @@ const CHECK_REWRITES: Record<string, (sql: string) => string> = {
       "CHECK(status IN ('received','pending','accepted','preparing','ready','delivering','delivered','cancelled'))"
     ),
 };
+
+/**
+ * Fundação SaaS completo (2026-12-13): revenda white-label, cargos novos,
+ * fichas digitais, ingressos com lote/promotor e provedores de pagamento.
+ * Migração 100% aditiva: tabelas novas + colunas nullable com default seguro.
+ * Nenhuma linha existente é reescrita; produção segue operando igual.
+ */
+function migrateSaasFoundation() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS resellers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slug TEXT UNIQUE NOT NULL,
+      domain TEXT UNIQUE,
+      logo_url TEXT,
+      primary_color TEXT,
+      commission_pct REAL NOT NULL DEFAULT 0,
+      status TEXT CHECK(status IN ('active','suspended')) DEFAULT 'active',
+      contact_name TEXT,
+      contact_email TEXT,
+      contact_phone TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS reseller_commissions (
+      id TEXT PRIMARY KEY,
+      reseller_id TEXT NOT NULL REFERENCES resellers(id),
+      establishment_id TEXT NOT NULL REFERENCES establishments(id),
+      period TEXT NOT NULL,
+      base_amount REAL NOT NULL,
+      commission_pct REAL NOT NULL,
+      commission_amount REAL NOT NULL,
+      status TEXT CHECK(status IN ('pending','paid','cancelled')) DEFAULT 'pending',
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(reseller_id, establishment_id, period)
+    );
+    CREATE TABLE IF NOT EXISTS payment_provider_configs (
+      id TEXT PRIMARY KEY,
+      establishment_id TEXT NOT NULL REFERENCES establishments(id),
+      provider TEXT NOT NULL,
+      credentials_encrypted TEXT,
+      public_key TEXT,
+      webhook_secret TEXT,
+      active INTEGER DEFAULT 0,
+      status TEXT CHECK(status IN ('not_configured','configured','homologating','live','disabled')) DEFAULT 'not_configured',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(establishment_id, provider)
+    );
+  `);
+
+  const addColumn = (table: string, column: string, ddl: string) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (cols.length && !cols.some(c => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
+  };
+
+  addColumn('establishments', 'reseller_id', 'TEXT REFERENCES resellers(id)');
+  addColumn('users', 'reseller_id', 'TEXT REFERENCES resellers(id)');
+  addColumn('bar_tokens', 'delivery_channel', "TEXT DEFAULT 'print'");
+  addColumn('bar_tokens', 'buyer_phone', 'TEXT');
+  addColumn('bar_tokens', 'delivered_at', 'TEXT');
+  addColumn('bar_tokens', 'sold_by', 'TEXT');
+  addColumn('event_tickets', 'lot_name', 'TEXT');
+  addColumn('event_tickets', 'lot_starts_at', 'TEXT');
+  addColumn('event_tickets', 'lot_ends_at', 'TEXT');
+  addColumn('ticket_sales', 'promoter_id', 'TEXT');
+  addColumn('ticket_sales', 'buyer_phone', 'TEXT');
+  addColumn('ticket_sales', 'checked_in_at', 'TEXT');
+  addColumn('ticket_sales', 'checked_in_by', 'TEXT');
+  addColumn('ticket_sales', 'convenience_fee', 'REAL DEFAULT 0');
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_est_reseller ON establishments(reseller_id);
+    CREATE INDEX IF NOT EXISTS idx_users_reseller ON users(reseller_id);
+    CREATE INDEX IF NOT EXISTS idx_bar_tokens_est_status ON bar_tokens(establishment_id, status);
+    CREATE INDEX IF NOT EXISTS idx_ticket_sales_promoter ON ticket_sales(promoter_id);
+  `);
+}
 
 function migrateConstraints() {
   for (const [table, rewrite] of Object.entries(CHECK_REWRITES)) {

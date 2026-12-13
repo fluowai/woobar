@@ -34,6 +34,7 @@ import fiscalRoutes from './routes/fiscal.js';
 import paymentRoutes, { paymentWebhookRouter, publicPaymentRouter } from './routes/payments.js';
 import saasRoutes from './routes/saas.js';
 import supportRoutes from './routes/support.js';
+import resellerRoutes from './routes/resellers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -185,6 +186,7 @@ app.use('/api/proxy', proxyRoutes);
 app.use('/api/marketing', marketingRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/saas', saasRoutes);
+app.use('/api/resellers', resellerRoutes);
 app.use('/api/support', supportRoutes);
 
 // Health check — valida também o banco (o healthcheck do compose precisa

@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const hasRole = useCallback(
     (...roles: string[]) => {
       if (!user?.role) return false;
-      if (user.role === 'superadmin') return true;
+      if (user.role === 'superadmin' || user.role === 'mega_admin') return true;
       return roles.includes(user.role);
     },
     [user]

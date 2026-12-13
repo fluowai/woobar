@@ -1,14 +1,19 @@
-export type UserRole = 'superadmin' | 'admin' | 'manager' | 'waiter' | 'kitchen' | 'pantry' | 'courier' | 'attendant';
+export type UserRole = 'superadmin' | 'mega_admin' | 'reseller_admin' | 'admin' | 'manager' | 'cashier' | 'waiter' | 'kitchen' | 'pantry' | 'courier' | 'attendant' | 'door' | 'promoter';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  superadmin: 'Super Admin',
+  superadmin: 'Mega Admin',
+  mega_admin: 'Mega Admin',
+  reseller_admin: 'Revenda (Super Admin)',
   admin: 'Admin',
   manager: 'Gerente',
+  cashier: 'Caixa',
   waiter: 'Garçom',
   kitchen: 'Cozinha',
   pantry: 'Copa',
   courier: 'Entregador',
   attendant: 'Atendente',
+  door: 'Portaria',
+  promoter: 'Promotor',
 };
 
 export interface User {

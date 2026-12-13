@@ -66,6 +66,7 @@ router.post('/login', validate(schemas.login), (req: Request, res: Response) => 
     email: user.email,
     role: user.role,
     establishment_id: user.establishment_id,
+    reseller_id: user.reseller_id ?? null,
   });
   const refreshToken = generateRefreshToken(user.id);
 
@@ -105,7 +106,7 @@ router.post('/refresh', (req: Request, res: Response) => {
     return;
   }
 
-  const user = db.prepare('SELECT id, name, email, role, establishment_id FROM users WHERE id = ? AND status = ?').get(result.userId, 'active') as any;
+  const user = db.prepare('SELECT id, name, email, role, establishment_id, reseller_id FROM users WHERE id = ? AND status = ?').get(result.userId, 'active') as any;
   if (!user) {
     res.status(401).json({ error: 'Usuário não encontrado ou inativo' });
     return;
@@ -117,6 +118,7 @@ router.post('/refresh', (req: Request, res: Response) => {
     email: user.email,
     role: user.role,
     establishment_id: user.establishment_id,
+    reseller_id: user.reseller_id ?? null,
   });
   const newRefreshToken = generateRefreshToken(user.id);
 
@@ -137,7 +139,7 @@ router.post('/register', authMiddleware, roleGuard('admin'), validate(schemas.re
     return;
   }
 
-  const isSuper = req.user!.role === 'superadmin';
+  const isSuper = req.user!.role === 'superadmin' || req.user!.role === 'mega_admin';
   const requested = isSuper ? req.body.establishment_id : undefined;
   // Admin sempre cria dentro do próprio estabelecimento (nunca cross-tenant)
   const estId = requested
@@ -160,7 +162,7 @@ router.post('/register', authMiddleware, roleGuard('admin'), validate(schemas.re
 });
 
 router.get('/me', authMiddleware, (req: Request, res: Response) => {
-  const user = db.prepare('SELECT id, name, email, role, avatar FROM users WHERE id = ?').get(req.user!.id) as any;
+  const user = db.prepare('SELECT id, name, email, role, avatar, establishment_id, reseller_id FROM users WHERE id = ?').get(req.user!.id) as any;
   if (!user) { res.status(404).json({ error: 'Usuário não encontrado' }); return; }
   const settings = db.prepare('SELECT * FROM establishment_settings WHERE establishment_id = ?').get(req.user!.establishment_id);
   res.json({ user, establishment: settings });

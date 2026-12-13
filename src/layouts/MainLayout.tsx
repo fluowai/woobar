@@ -30,14 +30,19 @@ import { useAuth } from '../lib/auth';
 import { motion, AnimatePresence } from 'motion/react';
 
 const ROLE_LABELS: Record<string, string> = {
-  superadmin: 'Super Admin',
+  superadmin: 'Mega Admin',
+  mega_admin: 'Mega Admin',
+  reseller_admin: 'Revenda',
   admin: 'Administrador',
   manager: 'Gerente',
+  cashier: 'Caixa',
   waiter: 'Garçom',
   kitchen: 'Cozinha',
   pantry: 'Copa',
   courier: 'Entregador',
   attendant: 'Atendente',
+  door: 'Portaria',
+  promoter: 'Promotor',
 };
 
 interface NavItem {
@@ -63,15 +68,15 @@ export default function MainLayout() {
     {
       title: 'OPERAÇÃO',
       items: [
-        { path: '/pos', label: 'Ponto de Venda', icon: Store, roles: ['admin', 'manager', 'waiter', 'attendant'] },
+        { path: '/pos', label: 'Ponto de Venda', icon: Store, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
         { path: '/totem', label: 'Autoatendimento Totem', icon: TabletSmartphone },
-        { path: '/tables', label: 'Gestão de Mesas', icon: Armchair, roles: ['admin', 'manager', 'waiter', 'attendant'] },
+        { path: '/tables', label: 'Gestão de Mesas', icon: Armchair, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
         { path: '/kds', label: 'Cozinha (KDS)', icon: ChefHat, roles: ['admin', 'manager', 'kitchen', 'waiter', 'pantry'] },
         {
           path: '/delivery',
           label: 'Delivery & Logística',
           icon: Bike,
-          roles: ['admin', 'manager', 'waiter', 'attendant', 'kitchen', 'courier'],
+          roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant', 'kitchen', 'courier', 'door'],
           subItems: [
             { path: '/delivery', label: 'Novo Pedido', icon: ShoppingBag },
             { path: '/delivery/manage', label: 'Gestão (Cozinha)', icon: ChefHat },
@@ -84,14 +89,14 @@ export default function MainLayout() {
     {
       title: 'CONSUMO',
       items: [
-        { path: '/bar', label: 'Bar & Fichas', icon: Beer, roles: ['admin', 'manager', 'waiter', 'attendant'] },
-        { path: '/events', label: 'Eventos & Ingressos', icon: Ticket, roles: ['admin', 'manager', 'waiter', 'attendant'] },
+        { path: '/bar', label: 'Bar & Fichas', icon: Beer, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
+        { path: '/events', label: 'Eventos & Ingressos', icon: Ticket, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
       ]
     },
     {
       title: 'FINANCEIRO',
       items: [
-        { path: '/cover', label: 'Couvert Artístico', icon: Music2, roles: ['admin', 'manager', 'waiter', 'attendant'] },
+        { path: '/cover', label: 'Couvert Artístico', icon: Music2, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
         { path: '/fiscal', label: 'Fiscal & NFC-e', icon: FileText, roles: ['admin', 'manager'] },
       ]
     },
@@ -104,7 +109,7 @@ export default function MainLayout() {
     {
       title: 'CRM',
       items: [
-        { path: '/customers', label: 'Clientes & Fidelidade', icon: HeartHandshake, roles: ['admin', 'manager', 'waiter', 'attendant'] },
+        { path: '/customers', label: 'Clientes & Fidelidade', icon: HeartHandshake, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
         { path: '/marketing', label: 'Marketing & Growth', icon: Megaphone, roles: ['admin', 'manager'] },
       ]
     },
@@ -112,7 +117,7 @@ export default function MainLayout() {
       title: 'CANAL DE VENDAS',
       items: [
         { path: '/channels', label: 'Marketplace Canais', icon: Globe, roles: ['admin', 'manager'] },
-        { path: '/whatsapp/conexoes', label: 'WhatsApp', icon: MessageCircle, roles: ['admin', 'manager', 'waiter', 'attendant'] },
+        { path: '/whatsapp/conexoes', label: 'WhatsApp', icon: MessageCircle, roles: ['admin', 'manager', 'cashier', 'waiter', 'attendant'] },
       ]
     },
     {
