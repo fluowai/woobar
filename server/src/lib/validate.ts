@@ -35,6 +35,15 @@ export const schemas = {
     new_password: z.string().min(8, 'Senha deve ter no mínimo 8 caracteres').regex(/[A-Za-z]/, 'Senha deve conter pelo menos uma letra').regex(/[0-9]/, 'Senha deve conter pelo menos um número'),
   }),
 
+  resetPassword: z.object({
+    token: z.string().min(32).max(128),
+    new_password: z.string().min(12, 'Senha deve ter no mínimo 12 caracteres').max(200),
+  }),
+
+  issuePasswordReset: z.object({
+    email: z.string().email('Email inválido'),
+  }),
+
   register: z.object({
     name: z.string().min(2, 'Nome deve ter no mínimo 2 caracteres'),
     email: z.string().email('Email inválido'),

@@ -119,6 +119,8 @@ const registrationLimiter = rateLimit({
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/refresh', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/password-reset-token', authLimiter);
 app.use('/api/saas/register', registrationLimiter);
 // M3: instâncias separadas (mesmos parâmetros) para não misturar o orçamento
 // de um endpoint com o do outro: adivinhar o token de verificação é força

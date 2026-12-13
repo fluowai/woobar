@@ -5,6 +5,7 @@ import { generateToken, generateRefreshToken, verifyRefreshToken, authMiddleware
 import { lockedSecondsRemaining, recordFailedLogin, clearFailedLogins } from '../lib/login-attempts.js';
 import { validate, schemas } from '../lib/validate.js';
 import { canAssignRole } from '../lib/roles.js';
+import { createPasswordResetToken, resetPasswordWithToken, PASSWORD_RESET_TTL_MINUTES } from '../lib/password-reset.js';
 import { v4 as uuid } from 'uuid';
 import { logger } from '../lib/logger.js';
 
@@ -196,12 +197,45 @@ router.post('/change-password', authMiddleware, validate(schemas.changePassword)
     return;
   }
 
-  const hash = bcrypt.hashSync(new_password, 10);
+  const hash = bcrypt.hashSync(new_password, 12);
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
   revokeAllUserSessions(user.id);
   logAudit(user.id, 'change_password', 'user', user.id);
   res.clearCookie('token');
   res.json({ success: true });
+});
+
+
+// Emissão de reset restrita ao Mega Admin autenticado. O token cru volta uma
+// única vez nesta resposta para entrega ao dono da conta; nunca é logado e
+// no banco fica somente o hash. Para o próprio Mega Admin bloqueado, a
+// emissão operacional é feita dentro do container (issue-password-reset).
+router.post('/password-reset-token', authMiddleware, roleGuard('superadmin'), validate(schemas.issuePasswordReset), (req: Request, res: Response) => {
+  const email = String(req.body.email).trim().toLowerCase();
+  const user = db.prepare("SELECT id, email FROM users WHERE lower(email) = ? AND status = 'active'").get(email) as any;
+  if (!user) { res.status(404).json({ error: 'Usuário ativo não encontrado' }); return; }
+  const token = createPasswordResetToken(user.id);
+  logAudit(req.user!.id, 'password_reset_issued', 'user', user.id);
+  res.set('Cache-Control', 'no-store');
+  res.status(201).json({ token, email: user.email, expires_in_minutes: PASSWORD_RESET_TTL_MINUTES });
+});
+
+// Reset público somente com token de uso único e TTL de 30 minutos. A troca
+// revoga todas as sessões e limpa o bloqueio progressivo de login.
+router.post('/reset-password', validate(schemas.resetPassword), (req: Request, res: Response) => {
+  const { token, new_password } = req.body;
+  const hash = bcrypt.hashSync(new_password, 12);
+  const user = resetPasswordWithToken(token, hash);
+  if (!user) {
+    logAudit('unknown', 'password_reset_failed', 'user', 'unknown');
+    res.status(400).json({ error: 'Código de redefinição inválido ou expirado' });
+    return;
+  }
+  revokeAllUserSessions(user.id);
+  logAudit(user.id, 'password_reset', 'user', user.id);
+  res.set('Cache-Control', 'no-store');
+  res.clearCookie('token');
+  res.json({ success: true, email: user.email });
 });
 
 function logAudit(userId: string, action: string, entity: string, entityId: string, details?: any) {

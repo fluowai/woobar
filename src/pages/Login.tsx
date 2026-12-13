@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Store, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 
@@ -70,6 +70,12 @@ export default function Login() {
             className="w-full py-3 bg-stone-900 text-white rounded-xl font-bold hover:bg-stone-800 disabled:opacity-50 transition-all shadow-lg shadow-stone-200 flex items-center justify-center gap-2">
             {loading ? 'Entrando...' : 'Entrar'}
           </button>
+
+          <div className="text-center">
+            <Link to="/redefinir-senha" className="text-xs font-bold text-stone-500 hover:text-orange-600 hover:underline">
+              Esqueci minha senha
+            </Link>
+          </div>
 
           <div className="pt-2 text-center">
             <a href="/cadastrar" className="text-xs font-bold text-orange-600 hover:text-orange-700 hover:underline">

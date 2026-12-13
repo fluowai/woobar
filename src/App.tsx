@@ -30,6 +30,7 @@ const FiscalPage = lazy(() => import('./pages/FiscalPage'));
 const SaasMaster = lazy(() => import('./pages/SaasMaster'));
 const RegisterTenant = lazy(() => import('./pages/RegisterTenant'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const SupportAdmin = lazy(() => import('./pages/SupportAdmin'));
 
 function PageLoader() {
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/totem" element={<Kiosk />} />
           <Route path="/cadastrar" element={<RegisterTenant />} />
           <Route path="/verificar-email" element={<VerifyEmail />} />
+          <Route path="/redefinir-senha" element={<ResetPassword />} />
           {!user ? (
             <>
               <Route path="/login" element={<Login />} />

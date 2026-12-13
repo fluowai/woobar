@@ -394,6 +394,16 @@ export function initDatabase() {
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_email_verif_user ON email_verifications(user_id);
+    -- Reset de senha: token de uso único, somente hash no banco, TTL curto.
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id),
+      token_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
     -- M1 (pentest 2026-12-11): denylist de access tokens revogados no logout.
     -- O JWT é stateless; sem isto o token continuava válido por até 2h após
     -- o logout. A linha expira junto com o token (expires_at) e é removida
